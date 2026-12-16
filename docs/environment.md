@@ -7,6 +7,7 @@
 - GPU model: NVIDIA GeForce RTX 3050 6GB Laptop GPU
 - GPU driver: 620.85.02
 - GPU memory: 6144 MiB
+- GPU power limit: 60 W
 - Container runtime: Podman 5.8.11
 - Secure Boot: enabled
 
@@ -81,3 +82,21 @@ Regenerate the CDI specification after each NVIDIA driver update.
 ## Collection date
 
 2026-12-16 (Asia/Manila)
+
+## Day 1 read-only command collection
+
+Collected on 2026-12-16 (Asia/Manila). Known host facts are recorded above. The collection shell could not access the Podman runtime directory, system bus, or NVIDIA driver. Command output is preserved below; failures were not replaced with inferred values.
+
+| Command | Observed output |
+| --- | --- |
+| `cat /etc/fedora-release` | `Fedora release 44 (Forty Four)` |
+| `uname -r` | `7.3.8-200.fc44.x86_64` |
+| `podman --version` | Failed: `Failed to obtain podman configuration: set sticky bit on: chmod /run/user/1000/libpod: read-only file system` |
+| `nvidia-ctk --version` | `NVIDIA Container Toolkit CLI version 1.20.2`; commit `adbd28c39b60f8eb7e03115b5ac61e58703f0ce7` |
+| `nvidia-ctk cdi list` | `nvidia.com/gpu=0`; `nvidia.com/gpu=GPU-cd43cde2-da9e-37d5-b215-32d1e698ea27`; `nvidia.com/gpu=all` (reported 3 CDI devices) |
+| `mokutil --sb-state` | `SecureBoot enabled` |
+| `hostnamectl \| grep -i chassis` | Failed: `Failed to connect to system scope bus via local transport: Operation not permitted (consider using --machine=<user>@.host --user to connect to bus of other user)` |
+| `nvidia-smi --query-gpu=name,driver_version,memory.total,power.limit --format=csv` | Failed: `NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver. Make sure that the latest NVIDIA driver is installed and running.` |
+| `nvidia-smi \| grep -i 'CUDA Version'` | Failed with the same NVIDIA driver communication error; the known CUDA UMD version is 13.5. |
+
+The supplied host facts for this run are a laptop chassis, NVIDIA GeForce RTX 3050 6GB Laptop GPU, driver 620.85.02, CUDA UMD 13.5, 6144 MiB, and a 60 W power limit. The read-only commands above did not independently return GPU details in this collection shell.

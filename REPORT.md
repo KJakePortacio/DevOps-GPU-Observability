@@ -4,6 +4,8 @@
 
 Describe the question this observation run is intended to answer.
 
+**Day 1 environment snapshot:** Fedora 44 laptop, kernel `7.3.8-200.fc44.x86_64`, Podman host version previously recorded as `5.8.11`, NVIDIA GeForce RTX 3050 6GB Laptop GPU, driver `620.85.02`, CUDA UMD `13.5`, 6144 MiB, and a 60 W power limit. Secure Boot is enabled. The current collection shell could not access the Podman runtime directory, system bus, or NVIDIA driver; see [docs/environment.md](docs/environment.md) for command output.
+
 ## 2. Environment
 
 Full environment detail is in [docs/environment.md](docs/environment.md). Summary below.
@@ -79,16 +81,22 @@ Record alert outcomes and notable dashboard observations.
 - DCGM_FI series count: 15
 - GPU confirmed in labels: `modelName="NVIDIA GeForce RTX 3050 6GB Laptop GPU"`, `DCGM_FI_SYSTEM_DRIVER_VERSION="620.85.02"`
 
+**Day 1 follow-up evidence**
+
+- Exporter log capture: [`evidence/day1-exporter.log`](evidence/day1-exporter.log); Podman could not read exporter logs in the collection shell.
+- Five-sample power cross-check: [`evidence/day1-power-crosscheck.txt`](evidence/day1-power-crosscheck.txt); the NVIDIA driver and local exporter endpoint were unavailable to the collection shell.
+- Metric inventory: [`evidence/day1-metric-inventory.md`](evidence/day1-metric-inventory.md), based only on the raw Day 1 metrics file.
+
 **Issues encountered on day 1**
 
-| Issue | Cause | Resolution |
-| --- | --- | --- |
-| `podman compose up -d` failed | `docker-compose` used instead of `podman-compose`; Podman socket inactive | Installed `podman-compose` via `dnf` |
-| Prometheus `permission denied` on config mount | SELinux label `user_home_t` on files under `~/` blocks container reads | Added `:z` relabel option to all bind mounts in `compose.yaml` |
-| Grafana crash-looping (11 restarts) | Dashboard bind mount at `/var/lib/grafana/dashboards` conflicted with `grafana-data` named volume at `/var/lib/grafana` | Moved dashboard mount to `/etc/grafana/dashboards`; updated provisioning path |
-| Grafana login failed after fresh volume init | `GF_SECURITY_ADMIN_USER` not set; Grafana 12 requires both user and password env vars explicitly | Added `GF_SECURITY_ADMIN_USER: admin` to compose environment |
-| Port 3000 `address already in use` | Stale `docker-proxy` processes (PIDs 7141, 7148) left over from earlier failed `docker-compose` run | Killed with `sudo kill 7141 7148` |
-| Prometheus target `dcgm-exporter` health=down | dcgm-exporter bound to `127.0.0.1:9400`; unreachable from Podman bridge network via `host.containers.internal` | Restarted dcgm-exporter with `-p 9400:9400` (binds to `0.0.0.0`) |
+| symptom | cause | fix | time lost |
+| --- | --- | --- | --- |
+| `podman compose up -d` failed | `docker-compose` used instead of `podman-compose`; Podman socket inactive | Installed `podman-compose` via `dnf` | |
+| Prometheus `permission denied` on config mount | SELinux label `user_home_t` on files under `~/` blocks container reads | Added `:z` relabel option to all bind mounts in `compose.yaml` | |
+| Grafana crash-looping (11 restarts) | Dashboard bind mount at `/var/lib/grafana/dashboards` conflicted with `grafana-data` named volume at `/var/lib/grafana` | Moved dashboard mount to `/etc/grafana/dashboards`; updated provisioning path | |
+| Grafana login failed after fresh volume init | `GF_SECURITY_ADMIN_USER` not set; Grafana 12 requires both user and password env vars explicitly | Added `GF_SECURITY_ADMIN_USER: admin` to compose environment | |
+| Port 3000 `address already in use` | Stale `docker-proxy` processes (PIDs 7141, 7148) left over from earlier failed `docker-compose` run | Killed with `sudo kill 7141 7148` | |
+| Prometheus target `dcgm-exporter` health=down | dcgm-exporter bound to `127.0.0.1:9400`; unreachable from Podman bridge network via `host.containers.internal` | Restarted dcgm-exporter with `-p 9400:9400` (binds to `0.0.0.0`) | |
 
 ## 9. Conclusion and Limitations
 

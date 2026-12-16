@@ -1,0 +1,56 @@
+NOTE: GPU UUID values are redacted in this evidence file where present.
+
+Day 1 power cross-check: five sample starts scheduled 5 seconds apart.
+Commands: date -Is; nvidia-smi --query-gpu=power.draw,power.limit,temperature.gpu,utilization.gpu --format=csv,noheader; curl -s localhost:9400/metrics filtered to the four requested DCGM fields.
+
+Sample 1
+2026-12-16T20:45:18+08:00
+nvidia-smi output:
+NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver. Make sure that the latest NVIDIA driver is installed and running.
+nvidia-smi exit status: 9
+Exporter lines:
+(no matching lines returned)
+curl exit status: 7; grep exit status: 1
+
+Sample 2
+2026-12-16T20:45:23+08:00
+nvidia-smi output:
+NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver. Make sure that the latest NVIDIA driver is installed and running.
+nvidia-smi exit status: 9
+Exporter lines:
+(no matching lines returned)
+curl exit status: 7; grep exit status: 1
+
+Sample 3
+2026-12-16T20:45:28+08:00
+nvidia-smi output:
+NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver. Make sure that the latest NVIDIA driver is installed and running.
+nvidia-smi exit status: 9
+Exporter lines:
+(no matching lines returned)
+curl exit status: 7; grep exit status: 1
+
+Sample 4
+2026-12-16T20:45:33+08:00
+nvidia-smi output:
+NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver. Make sure that the latest NVIDIA driver is installed and running.
+nvidia-smi exit status: 9
+Exporter lines:
+(no matching lines returned)
+curl exit status: 7; grep exit status: 1
+
+Sample 5
+2026-12-16T20:45:38+08:00
+nvidia-smi output:
+NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver. Make sure that the latest NVIDIA driver is installed and running.
+nvidia-smi exit status: 9
+Exporter lines:
+(no matching lines returned)
+curl exit status: 7; grep exit status: 1
+
+Averages and comparison
+Elapsed between first and fifth sample starts: 20.000 seconds (scheduled interval: 20 seconds)
+Average nvidia-smi power.draw: N/A (0 of 5 samples returned power values)
+Average DCGM_FI_DEV_BOARD_POWER_WATTS: N/A (0 of 5 samples returned metric values)
+Average watts from energy counter ((last - first) / elapsed seconds): N/A (no energy-counter samples returned)
+Agreement: undetermined; the three averages could not be calculated.
