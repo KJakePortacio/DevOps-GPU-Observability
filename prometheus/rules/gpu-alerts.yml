@@ -1,1 +1,26 @@
-# Placeholder only. GPU alert rules have not been defined.
+groups:
+  - name: gpu
+    rules:
+      - alert: GpuHighTemperature
+        expr: DCGM_FI_DEV_GPU_TEMP_CELSIUS > 85
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU temperature above 85°C ({{ $value }}°C)"
+
+      - alert: GpuHighUtilization
+        expr: DCGM_FI_DEV_GPU_UTIL_RATIO > 0.95
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU utilization above 95% for 5m ({{ $value | humanizePercentage }})"
+
+      - alert: GpuFramebufferNearFull
+        expr: DCGM_FI_DEV_FB_FREE_BYTES / DCGM_FI_DEV_FB_CAPACITY_BYTES < 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU framebuffer less than 5% free"
