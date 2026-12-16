@@ -1,8 +1,23 @@
 services:
+  dcgm-exporter:
+    image: nvcr.io/nvidia/k8s/dcgm-exporter:${DCGM_EXPORTER_VERSION}
+    container_name: dcgm-exporter
+    restart: unless-stopped
+    hostname: dcgm-exporter
+    ports:
+      - "127.0.0.1:9400:9400"
+    environment:
+      DCGM_EXPORTER_COLLECT_INTERVAL: "5000"
+    devices:
+      - nvidia.com/gpu=all
+    security_opt:
+      - label=disable
+
   prometheus:
     image: docker.io/prom/prometheus:${PROMETHEUS_VERSION}
     container_name: prometheus
     restart: unless-stopped
+    hostname: prometheus
     ports:
       - "127.0.0.1:9090:9090"
     extra_hosts:
@@ -21,6 +36,7 @@ services:
     image: docker.io/grafana/grafana:${GRAFANA_VERSION}
     container_name: grafana
     restart: unless-stopped
+    hostname: grafana
     ports:
       - "127.0.0.1:3000:3000"
     extra_hosts:

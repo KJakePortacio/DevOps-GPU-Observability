@@ -1,1 +1,21 @@
-Failed to obtain podman configuration: set sticky bit on: chmod /run/user/1000/libpod: read-only file system
+time=2026-12-16T12:13:50.253Z level=INFO msg="Starting dcgm-exporter" Version=4.10.0
+time=2026-12-16T12:13:50.253Z level=INFO msg="Using metric file '/etc/dcgm-exporter/default-counters.csv'"
+time=2026-12-16T12:13:50.253Z level=INFO msg="Attempting to initialize DCGM."
+time=2026-12-16T12:13:50.292Z level=INFO msg="Initialized DCGM Fields module."
+time=2026-12-16T12:13:50.292Z level=INFO msg="DCGM successfully initialized!"
+time=2026-12-16T12:13:50.292Z level=INFO msg="Attempting to initialize NVML library."
+time=2026-12-16T12:13:50.292Z level=INFO msg="NVML provider successfully initialized"
+time=2026-12-16T12:13:50.292Z level=INFO msg="Initializing system entities of type 'GPU'"
+time=2026-12-16T12:13:50.452Z level=INFO msg="Failed to query DCP profiling support: query profiling support of GPU 0 (NVIDIA GeForce RTX 3050 6GB Laptop GPU): Profiling is not supported for this group of GPUs or GPU" using_last_good=false reload_id=0
+time=2026-12-16T12:13:50.452Z level=INFO msg="Building registry for current GPU topology"
+time=2026-12-16T12:13:50.452Z level=WARN msg="Skipping configured metric: metric not enabled" field=DCGM_FI_PROF_GR_ENGINE_UTIL_RATIO field_id=1001
+time=2026-12-16T12:13:50.452Z level=WARN msg="Skipping configured metric: metric not enabled" field=DCGM_FI_PROF_TENSOR_UTIL_RATIO field_id=1004
+time=2026-12-16T12:13:50.452Z level=WARN msg="Skipping configured metric: metric not enabled" field=DCGM_FI_PROF_DRAM_UTIL_RATIO field_id=1005
+time=2026-12-16T12:13:50.452Z level=WARN msg="Skipping configured metric: metric not enabled" field=DCGM_FI_PROF_PCIE_TX_BYTES_PER_SECOND field_id=1009
+time=2026-12-16T12:13:50.452Z level=WARN msg="Skipping configured metric: metric not enabled" field=DCGM_FI_PROF_PCIE_RX_BYTES_PER_SECOND field_id=1010
+time=2026-12-16T12:13:50.470Z level=INFO msg="Registry built successfully" collector_count=1
+time=2026-12-16T12:13:50.470Z level=INFO msg="HTTP server started - ready to serve metrics"
+time=2026-12-16T12:13:50.470Z level=INFO msg="Watching for changes in file" file=/etc/dcgm-exporter/default-counters.csv debounce=200ms
+time=2026-12-16T12:13:50.470Z level=INFO msg="Starting webserver"
+time=2026-12-16T12:13:50.471Z level=INFO msg="Listening on" address=[::]:9400
+time=2026-12-16T12:13:50.471Z level=INFO msg="TLS is disabled." http2=false address=[::]:9400
