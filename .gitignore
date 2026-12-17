@@ -1,2 +1,5 @@
 # Local environment settings
 .env
+
+# Project planning document (not part of the deliverable)
+GPU Observability Stack Daily Execution Plan.md

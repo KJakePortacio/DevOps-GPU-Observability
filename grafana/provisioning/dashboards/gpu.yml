@@ -3,5 +3,7 @@ providers:
   - name: gpu-dashboards
     type: file
     disableDeletion: true
+    updateIntervalSeconds: 30
+    allowUiUpdates: false
     options:
       path: /etc/grafana/dashboards

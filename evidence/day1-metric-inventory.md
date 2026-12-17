@@ -1,8 +1,8 @@
 NOTE: GPU UUID values are redacted in this evidence file where present.
 
-# Day 1 metric inventory
+# 2026-12-16 metric inventory
 
-Source: `evidence/raw-metrics/day1-metrics-raw.txt` only. Each description reproduces that file’s `# HELP` text.
+Source: `evidence/raw-metrics/day1-metrics-raw.txt` only. Each description reproduces that file's `# HELP` text.
 
 | Metric family | Type | `# HELP` text |
 | --- | --- | --- |
@@ -24,9 +24,9 @@ Source: `evidence/raw-metrics/day1-metrics-raw.txt` only. Each description repro
 
 ## Not seen on this card
 
-Based only on the raw Day 1 metrics file, the following were not seen:
+Based on the 2026-12-16 raw metrics file and exporter startup log, the following were not exposed:
 
-- `DCGM_FI_PROF_*` fields
+- `DCGM_FI_PROF_*` fields — DCP profiling not supported on GeForce/laptop GPUs
 - XID errors
 - Throttle reasons
 - ECC fields or values

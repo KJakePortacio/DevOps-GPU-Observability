@@ -1,103 +1,123 @@
 # GPU Observability Report
 
-## 1. Objective
+**Status:** Progress report as of 2026-12-17 (Asia/Manila). Sections for work not yet completed are marked pending; no workload or alert results are inferred.
 
-Describe the question this observation run is intended to answer.
+## 1. Environment
 
-**Day 1 environment snapshot:** Fedora 44 laptop, kernel `7.3.8-200.fc44.x86_64`, Podman host version previously recorded as `5.8.11`, NVIDIA GeForce RTX 3050 6GB Laptop GPU, driver `620.85.02`, CUDA UMD `13.5`, 6144 MiB, and a 60 W power limit. Secure Boot is enabled. The current collection shell could not access the Podman runtime directory, system bus, or NVIDIA driver; see [docs/environment.md](docs/environment.md) for command output.
-
-## 2. Environment
-
-Full environment detail is in [docs/environment.md](docs/environment.md). Summary below.
-
-**Host**
+The test host is a Fedora 44 laptop with an NVIDIA GeForce RTX 3050 6GB Laptop GPU. Full command output is in [docs/environment.md](docs/environment.md).
 
 | Property | Value |
 | --- | --- |
-| OS | Fedora release 44 (Forty Four) |
+| OS | Fedora release 44 |
+| Kernel | `7.3.8-200.fc44.x86_64` |
 | Chassis | Laptop |
 | Secure Boot | Enabled |
 | Container runtime | Podman 5.8.11 |
-
-**GPU**
-
-| Property | Value |
-| --- | --- |
-| Model | NVIDIA GeForce RTX 3050 6GB Laptop GPU |
-| Driver | 620.85.02 |
+| NVIDIA driver | 620.85.02 |
 | CUDA UMD | 13.5 |
-| VRAM | 6144 MiB |
-| PCI bus ID | 00000000:01:00.0 |
-| UUID | GPU-cd43cde2-da9e-37d5-b215-32d1e698ea27 |
-
-**NVIDIA Container Toolkit**
-
-| Property | Value |
-| --- | --- |
-| Package | nvidia-container-toolkit-1.20.2-1.x86_64 |
+| GPU memory | 6144 MiB |
+| NVIDIA Container Toolkit | 1.20.2 |
 | CDI spec | `/etc/cdi/nvidia.yaml`, version 0.7.0 |
-| CDI devices | `nvidia.com/gpu=0`, `nvidia.com/gpu=all` |
 
-CDI generation emitted warnings for missing X11, Vulkan, and MPS paths. These are not required for headless CUDA compute workloads and do not affect metric collection.
+The CDI device list includes `nvidia.com/gpu=all`. On 2026-12-16, a CUDA base container using that CDI device successfully ran `nvidia-smi` and showed the RTX 3050. No SELinux denials were observed during that test. CDI generation reported missing X11, Vulkan, and MPS paths; these were not needed for the headless GPU-access check.
 
-**Container GPU access test**
+## 2. DCGM, DCGM Exporter and nvtop
 
-Run on 2026-12-16:
+The DCGM Exporter image is `nvcr.io/nvidia/k8s/dcgm-exporter:4.8.0-4.10.0-distroless`. Its startup log records successful DCGM and NVML initialization and an HTTP metrics endpoint on port 9400. The Day 1 capture contains 15 metric families; their names and descriptions are listed in [evidence/day1-metric-inventory.md](evidence/day1-metric-inventory.md).
 
-```sh
-podman run --rm --device nvidia.com/gpu=all --security-opt=label=disable \
-  nvcr.io/nvidia/cuda:12.4.1-base-ubi9 nvidia-smi
-```
+The exporter reports that DCP profiling is unsupported for this GPU. It skips the configured profiling fields `DCGM_FI_PROF_GR_ENGINE_UTIL_RATIO`, `DCGM_FI_PROF_TENSOR_UTIL_RATIO`, `DCGM_FI_PROF_DRAM_UTIL_RATIO`, `DCGM_FI_PROF_PCIE_TX_BYTES_PER_SECOND`, and `DCGM_FI_PROF_PCIE_RX_BYTES_PER_SECOND`. The exporter log is [evidence/day1-exporter.log](evidence/day1-exporter.log).
 
-Result: pass. RTX 3050 6GB visible inside container. No SELinux denials observed.
+**nvtop:** Pending. Installation, observation during a workload, and comparison with Prometheus are planned for Day 3.
 
-## 3. Stack Configuration
+## 3. Metrics that matter
 
-Record the monitoring components and relevant settings. See [VERSIONS.md](VERSIONS.md).
+The raw capture is a single baseline scrape, not a controlled workload measurement. The GPU utilization metric is a ratio from 0 to 1; memory values are bytes. Values below are from [evidence/raw-metrics/day1-metrics-raw.txt](evidence/raw-metrics/day1-metrics-raw.txt) unless otherwise noted.
 
-## 4. Method
+| Metric | Baseline observation | Notes |
+| --- | ---: | --- |
+| `DCGM_FI_DEV_GPU_UTIL_RATIO` | `0.02` (2%) | One sample only; not a workload-phase result. |
+| `DCGM_FI_DEV_FB_USED_BYTES` | 8,257,536 B | Used framebuffer memory. |
+| `DCGM_FI_DEV_FB_FREE_BYTES` | 6,099,763,200 B | Free framebuffer memory. |
+| `DCGM_FI_DEV_FB_CAPACITY_BYTES` | 6,442,450,944 B | Includes reserved framebuffer memory. |
+| `DCGM_FI_DEV_FB_RESERVED_BYTES` | 334,430,208 B | Capacity is greater than used + free by this reserved amount. |
+| `DCGM_FI_DEV_BOARD_POWER_WATTS` | 749.673 W in the initial capture | An unexplained outlier; it was not reproduced in the follow-up cross-check. The follow-up recorded approximately 8.89 W from `nvidia-smi`; the power limit was `[N/A]`. See [evidence/day1-power-crosscheck.txt](evidence/day1-power-crosscheck.txt). |
+| `DCGM_FI_DEV_GPU_TEMP_CELSIUS` | 50 °C | Initial capture; a later cross-check observed about 57 °C. |
+| `DCGM_FI_DEV_SM_CLOCK_HERTZ` | 1.492 GHz | Initial capture. |
+| `DCGM_FI_DEV_MEMORY_CLOCK_HERTZ` | 7.001 GHz | Initial capture. |
 
-Describe the collection procedure and workload phases.
+For allocatable-memory headroom, compare used memory with `used + free`; the reported capacity also includes reserved memory. GPU utilization indicates activity during the sample window and is not a measurement of SM, DRAM, or tensor-pipe activity. The profiling fields needed for those activity measures were not exposed on this GPU.
 
-## 5. Baseline
+**Workload characterization:** Pending. No workload phase timestamps or phase-by-phase measurements have been recorded; see [evidence/phase-timestamps/README.md](evidence/phase-timestamps/README.md).
 
-Summarize measurements collected before the workload.
+## 4. Stack architecture and pinned versions
 
-## 6. Workload Results
+The stack is defined in [compose.yaml](compose.yaml). Prometheus scrapes `dcgm-exporter:9400` over the shared `observability` network at a 5-second interval. Grafana reads Prometheus at `http://prometheus:9090`. Prometheus and Grafana use named data volumes; configuration and dashboard bind mounts use SELinux `:Z` relabeling. Published service ports bind to `127.0.0.1`.
 
-Summarize observations for each workload phase.
+| Component | Image tag | Digest |
+| --- | --- | --- |
+| DCGM Exporter | `4.8.0-4.10.0-distroless` | `sha256:6cb85cec88759cd5c71565db2dc9b77588ab3a43981bdc87ac5258589bdee1ed` |
+| Prometheus | `v3.13.5` | `sha256:aafa9d694e6a883c02db516d9f6e5b84e14195f49a2a6456a4cca815edda72b9` |
+| Grafana | `13.3.2` | `sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101` |
 
-## 7. Alerts and Dashboard Findings
+Tags and digests were recorded on 2026-12-17 in [VERSIONS.md](VERSIONS.md). The recorded rationale is to use the current Prometheus 3.13 LTS patch, select a supported Grafana patch old enough to meet the 14-day rule, and pin the resolved image digests. The DCGM Exporter tag had been re-pushed upstream; the digest was updated to the value resolved on 2026-12-17.
 
-Record alert outcomes and notable dashboard observations.
+The exporter receives the CDI GPU device. Its `SYS_ADMIN` capability is documented in the compose file as needed by DCGM to open perf-event file descriptors for hardware-counter collection. `label=disable` is documented there as allowing access to NVIDIA driver device files that SELinux otherwise confines. These are container-scoped settings; their necessity should be revisited if the collection requirements change.
 
-## 8. Evidence
+The Grafana admin password is supplied through `.env`; `.env.example` is a template and `.env` is ignored by Git. Prometheus configuration validation with `promtool check config` is recorded in [docs/worklog.md](docs/worklog.md). The worklog also records that all three services were running, the exporter target was UP, and the corrected `DCGM_FI_DEV_GPU_UTIL_RATIO` query returned a series in Prometheus and Grafana Explore.
 
-**Baseline metrics**
+## 5. Dashboard
 
-- File: [`evidence/raw-metrics/day1-metrics-raw.txt`](evidence/raw-metrics/day1-metrics-raw.txt)
-- Captured: 2026-12-16 (Asia/Manila)
-- Command: `curl -s localhost:9400/metrics > evidence/raw-metrics/day1-metrics-raw.txt`
-- DCGM_FI series count: 15
-- GPU confirmed in labels: `modelName="NVIDIA GeForce RTX 3050 6GB Laptop GPU"`, `DCGM_FI_SYSTEM_DRIVER_VERSION="620.85.02"`
+A provisioned dashboard definition exists at [grafana/dashboards/gpu-overview.json](grafana/dashboards/gpu-overview.json), with its file provider in [grafana/provisioning/dashboards/gpu.yml](grafana/provisioning/dashboards/gpu.yml). It currently defines panels for temperature, GPU and memory utilization, power, framebuffer memory, clock frequencies, energy, encoder/decoder utilization, and PCIe replay. The datasource is provisioned with a fixed UID.
 
-**Day 1 follow-up evidence**
+The Day 4 completion checks are still pending: the current dashboard JSON does not define the planned GPU selector variable, and no under-load dashboard screenshot or fresh-start dashboard verification is recorded. The existing [Grafana Explore screenshot](evidence/screenshots/grafana-explore.png) documents a query result, not dashboard validation.
 
-- Exporter log capture: [`evidence/day1-exporter.log`](evidence/day1-exporter.log); Podman could not read exporter logs in the collection shell.
-- Five-sample power cross-check: [`evidence/day1-power-crosscheck.txt`](evidence/day1-power-crosscheck.txt); the NVIDIA driver and local exporter endpoint were unavailable to the collection shell.
-- Metric inventory: [`evidence/day1-metric-inventory.md`](evidence/day1-metric-inventory.md), based only on the raw Day 1 metrics file.
+## 6. Alert rules
 
-**Issues encountered on day 1**
+Three rules currently exist in [prometheus/rules/gpu-alerts.yml](prometheus/rules/gpu-alerts.yml):
 
-| symptom | cause | fix | time lost |
+| Rule | Current condition | Status |
+| --- | --- | --- |
+| `GpuHighTemperature` | Temperature above 85 °C for 2 minutes | Configured; threshold rationale and test pending. |
+| `GpuHighUtilization` | GPU utilization ratio above 0.95 for 5 minutes | Configured; workload validation and test pending. |
+| `GpuFramebufferNearFull` | Free framebuffer / total capacity below 0.05 for 2 minutes | Configured; test and threshold review pending. |
+
+The framebuffer rule uses total capacity as its denominator. Because capacity includes reserved memory, this is not identical to the plan's candidate expression based on used / (used + free); review the intended headroom calculation before treating the rule as final. The temperature threshold also needs to be checked against this GPU's slowdown temperature.
+
+The file [prometheus/tests/gpu-alerts.test.yml](prometheus/tests/gpu-alerts.test.yml) is still a placeholder. No promtool rule-test results or live alert demonstrations are recorded. Rule rationales, negative tests, and evidence of alerts firing remain to be completed.
+
+## 7. Real GPU vs mock vs datacenter hardware
+
+| Mock stack | RTX 3050 evidence | Datacenter hardware |
+| --- | --- | --- |
+| A mock NVML profile has not been implemented. | The RTX 3050 is visible in a container and exposes the 15 metric families listed in Section 3 and the metric inventory. | No datacenter GPU was available for this work. |
+| No mock-only XID or temperature demonstrations have been run. | The exporter reports DCP profiling unsupported. Profiling fields are skipped; the captured output also lacks XID, throttle-reason, and ECC metrics. | PROF fields, ECC, XID behavior, multi-GPU behavior, and NVLink remain unverified here. |
+
+The absence of a field in this capture should not be read as verification of its behavior on datacenter hardware.
+
+## 8. Obstacle log
+
+| Date | Symptom | Cause | Fix / outcome |
 | --- | --- | --- | --- |
-| `podman compose up -d` failed | `docker-compose` used instead of `podman-compose`; Podman socket inactive | Installed `podman-compose` via `dnf` | |
-| Prometheus `permission denied` on config mount | SELinux label `user_home_t` on files under `~/` blocks container reads | Added `:z` relabel option to all bind mounts in `compose.yaml` | |
-| Grafana crash-looping (11 restarts) | Dashboard bind mount at `/var/lib/grafana/dashboards` conflicted with `grafana-data` named volume at `/var/lib/grafana` | Moved dashboard mount to `/etc/grafana/dashboards`; updated provisioning path | |
-| Grafana login failed after fresh volume init | `GF_SECURITY_ADMIN_USER` not set; Grafana 12 requires both user and password env vars explicitly | Added `GF_SECURITY_ADMIN_USER: admin` to compose environment | |
-| Port 3000 `address already in use` | Stale `docker-proxy` processes (PIDs 7141, 7148) left over from earlier failed `docker-compose` run | Killed with `sudo kill 7141 7148` | |
-| Prometheus target `dcgm-exporter` health=down | dcgm-exporter bound to `127.0.0.1:9400`; unreachable from Podman bridge network via `host.containers.internal` | Restarted dcgm-exporter with `-p 9400:9400` (binds to `0.0.0.0`) | |
+| 2026-12-16 | `podman compose up -d` failed. | `docker-compose` was selected and the Podman socket was inactive. | Installed `podman-compose`. |
+| 2026-12-16 | Prometheus could not read its config bind mount. | SELinux labeling on files under the home directory blocked container reads. | Added `:z` relabeling to bind mounts; the current compose file uses `:Z`. |
+| 2026-12-16 | Grafana crash-looped. | Dashboard mount path conflicted with the Grafana data volume. | Moved the dashboard mount under `/etc/grafana/dashboards` and updated provisioning. |
+| 2026-12-16 | Grafana login failed after fresh volume initialization. | The admin user was not explicitly set. | Set `GF_SECURITY_ADMIN_USER`. |
+| 2026-12-16 | Port 3000 was already in use. | Stale `docker-proxy` processes remained from an earlier compose run. | Stopped the identified processes. |
+| 2026-12-16 | Prometheus exporter target was down. | The exporter listened on loopback and could not be reached over the container network. | Changed the exporter binding; it is now attached to the shared compose network. |
+| 2026-12-16 | Exporter returned a 749.673 W power sample. | Cause is unknown; the value did not reproduce in the follow-up cross-check. | Recorded it as an unexplained outlier; do not use it as a normal operating value. |
+| 2026-12-17 | Port 3000 was already in use on stack restart. | A stale `rootlessport` process remained after Grafana stopped. | Stopped the identified process and restarted Grafana. |
+| 2026-12-17 | Grafana crashed during provisioning. | Grafana 13 rejected the dashboard's previous string datasource references. | Updated dashboard references to the datasource UID format and added datasource provisioning fields; the worklog records successful Explore queries afterward. |
 
-## 9. Conclusion and Limitations
+Detailed dated notes are in [docs/worklog.md](docs/worklog.md). Time lost was not recorded for these obstacles.
 
-Summarize findings, caveats, and follow-up work.
+## 9. Reproduce from scratch
+
+**Pending clean-clone verification.** The README currently describes these prerequisites and startup steps:
+
+1. Install a working NVIDIA driver and `nvidia-container-toolkit`.
+2. Generate the NVIDIA CDI spec at `/etc/cdi/nvidia.yaml`.
+3. Clone the repository and enter its directory.
+4. Copy `.env.example` to `.env` and set a non-placeholder `GRAFANA_ADMIN_PASSWORD`.
+5. Run `podman-compose up -d`.
+
+The running stack and exporter target have been checked in the current working environment, but a fresh clone has not yet been used to verify the README procedure, dashboard provisioning, image digests, and alert tests end to end.

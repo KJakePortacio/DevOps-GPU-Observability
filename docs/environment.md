@@ -36,7 +36,7 @@ SecureBoot enabled
 
 ## hostnamectl | grep -i chassis
 ~~~
-             Chassis: laptop 💻
+    Chassis: laptop 💻
    Chassis Asset Tag: No Asset Tag
 ~~~
 

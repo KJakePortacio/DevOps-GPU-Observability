@@ -2,13 +2,13 @@
   "title": "GPU Overview",
   "uid": "gpu-overview",
   "schemaVersion": 38,
-  "refresh": "15s",
+  "refresh": "5s",
   "time": { "from": "now-1h", "to": "now" },
   "panels": [
     {
       "id": 1, "type": "gauge", "title": "GPU Temperature (°C)",
       "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
-      "targets": [{ "expr": "DCGM_FI_DEV_GPU_TEMP_CELSIUS", "datasource": "Prometheus" }],
+      "targets": [{ "expr": "DCGM_FI_DEV_GPU_TEMP_CELSIUS", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } }],
       "fieldConfig": { "defaults": { "min": 0, "max": 100, "thresholds": { "steps": [
         { "color": "green", "value": null }, { "color": "yellow", "value": 75 }, { "color": "red", "value": 85 }
       ]}}}
@@ -16,7 +16,7 @@
     {
       "id": 2, "type": "gauge", "title": "GPU Utilization",
       "gridPos": { "x": 4, "y": 0, "w": 4, "h": 4 },
-      "targets": [{ "expr": "DCGM_FI_DEV_GPU_UTIL_RATIO * 100", "datasource": "Prometheus" }],
+      "targets": [{ "expr": "DCGM_FI_DEV_GPU_UTIL_RATIO * 100", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } }],
       "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "thresholds": { "steps": [
         { "color": "green", "value": null }, { "color": "yellow", "value": 75 }, { "color": "red", "value": 95 }
       ]}}}
@@ -24,7 +24,7 @@
     {
       "id": 3, "type": "gauge", "title": "Memory Utilization",
       "gridPos": { "x": 8, "y": 0, "w": 4, "h": 4 },
-      "targets": [{ "expr": "DCGM_FI_DEV_MEMORY_UTIL_RATIO * 100", "datasource": "Prometheus" }],
+      "targets": [{ "expr": "DCGM_FI_DEV_MEMORY_UTIL_RATIO * 100", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } }],
       "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "thresholds": { "steps": [
         { "color": "green", "value": null }, { "color": "yellow", "value": 80 }, { "color": "red", "value": 95 }
       ]}}}
@@ -32,7 +32,7 @@
     {
       "id": 4, "type": "gauge", "title": "Power Draw (W)",
       "gridPos": { "x": 12, "y": 0, "w": 4, "h": 4 },
-      "targets": [{ "expr": "DCGM_FI_DEV_BOARD_POWER_WATTS", "datasource": "Prometheus" }],
+      "targets": [{ "expr": "DCGM_FI_DEV_BOARD_POWER_WATTS", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } }],
       "fieldConfig": { "defaults": { "unit": "watt", "min": 0, "max": 60, "thresholds": { "steps": [
         { "color": "green", "value": null }, { "color": "yellow", "value": 45 }, { "color": "red", "value": 58 }
       ]}}}
@@ -41,9 +41,9 @@
       "id": 5, "type": "timeseries", "title": "Framebuffer Memory",
       "gridPos": { "x": 0, "y": 4, "w": 12, "h": 6 },
       "targets": [
-        { "expr": "DCGM_FI_DEV_FB_USED_BYTES", "legendFormat": "Used", "datasource": "Prometheus" },
-        { "expr": "DCGM_FI_DEV_FB_FREE_BYTES", "legendFormat": "Free", "datasource": "Prometheus" },
-        { "expr": "DCGM_FI_DEV_FB_RESERVED_BYTES", "legendFormat": "Reserved", "datasource": "Prometheus" }
+        { "expr": "DCGM_FI_DEV_FB_USED_BYTES", "legendFormat": "Used", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } },
+        { "expr": "DCGM_FI_DEV_FB_FREE_BYTES", "legendFormat": "Free", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } },
+        { "expr": "DCGM_FI_DEV_FB_RESERVED_BYTES", "legendFormat": "Reserved", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } }
       ],
       "fieldConfig": { "defaults": { "unit": "bytes" } }
     },
@@ -51,30 +51,30 @@
       "id": 6, "type": "timeseries", "title": "Clock Frequencies",
       "gridPos": { "x": 12, "y": 4, "w": 12, "h": 6 },
       "targets": [
-        { "expr": "DCGM_FI_DEV_SM_CLOCK_HERTZ", "legendFormat": "SM Clock", "datasource": "Prometheus" },
-        { "expr": "DCGM_FI_DEV_MEMORY_CLOCK_HERTZ", "legendFormat": "Memory Clock", "datasource": "Prometheus" }
+        { "expr": "DCGM_FI_DEV_SM_CLOCK_HERTZ", "legendFormat": "SM Clock", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } },
+        { "expr": "DCGM_FI_DEV_MEMORY_CLOCK_HERTZ", "legendFormat": "Memory Clock", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } }
       ],
       "fieldConfig": { "defaults": { "unit": "hertz" } }
     },
     {
       "id": 7, "type": "timeseries", "title": "Energy Consumed (J)",
       "gridPos": { "x": 0, "y": 10, "w": 8, "h": 5 },
-      "targets": [{ "expr": "DCGM_FI_DEV_GPU_ENERGY_JOULES_TOTAL", "legendFormat": "Energy", "datasource": "Prometheus" }],
+      "targets": [{ "expr": "DCGM_FI_DEV_GPU_ENERGY_JOULES_TOTAL", "legendFormat": "Energy", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } }],
       "fieldConfig": { "defaults": { "unit": "joule" } }
     },
     {
       "id": 8, "type": "timeseries", "title": "Encoder / Decoder Utilization",
       "gridPos": { "x": 8, "y": 10, "w": 8, "h": 5 },
       "targets": [
-        { "expr": "DCGM_FI_DEV_ENC_UTIL_RATIO * 100", "legendFormat": "Encoder", "datasource": "Prometheus" },
-        { "expr": "DCGM_FI_DEV_DEC_UTIL_RATIO * 100", "legendFormat": "Decoder", "datasource": "Prometheus" }
+        { "expr": "DCGM_FI_DEV_ENC_UTIL_RATIO * 100", "legendFormat": "Encoder", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } },
+        { "expr": "DCGM_FI_DEV_DEC_UTIL_RATIO * 100", "legendFormat": "Decoder", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } }
       ],
       "fieldConfig": { "defaults": { "unit": "percent" } }
     },
     {
       "id": 9, "type": "stat", "title": "PCIe Replay Total",
       "gridPos": { "x": 16, "y": 10, "w": 8, "h": 5 },
-      "targets": [{ "expr": "DCGM_FI_DEV_PCIE_REPLAY_TOTAL", "datasource": "Prometheus" }],
+      "targets": [{ "expr": "DCGM_FI_DEV_PCIE_REPLAY_TOTAL", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } }],
       "fieldConfig": { "defaults": { "thresholds": { "steps": [
         { "color": "green", "value": null }, { "color": "red", "value": 1 }
       ]}}}

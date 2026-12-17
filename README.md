@@ -1,20 +1,36 @@
 # GPU Observability Stack
+Author: Khristian Jake Portacio
 
-A scaffold for collecting and reviewing GPU workload observability data with Prometheus and Grafana.
+Date: 2026-12-16
+
+A stack for collecting and reviewing GPU workload observability data with Prometheus and Grafana.
 
 ## Status
 
-Initial scaffold only. Configuration files are placeholders; the stack and workload are not configured yet.
+- 2026-12-16: Foundation complete. GPU visible inside container; DCGM Exporter serving 15 metric families.
+- 2026-12-17: Pinned compose stack running. Prometheus scraping exporter; Grafana Explore returning GPU series.
 
 ## Project contents
 
-- `compose.yaml`, `.env.example`, and `VERSIONS.md` — stack setup placeholders and version tracking
-- `prometheus/` and `grafana/` — metrics, alerting, provisioning, and dashboard placeholders
-- `workload/` — workload image notes; no phase script is included
-- `scans/` and `evidence/` — locations for baseline outputs and collected evidence
+- `compose.yaml`, `.env.example`, and `VERSIONS.md` — stack definition with pinned image digests and version tracking
+- `prometheus/` — scrape config, alert rules, and rule tests
+- `grafana/` — provisioning (datasource, dashboard provider) and dashboard JSON
+- `workload/` — workload image notes and phase script (pending)
+- `scans/` and `evidence/` — baseline scan outputs and collected evidence
 - `docs/` — environment notes and worklog
-- `REPORT.md` — report template
+- `REPORT.md` — observability report
 
 ## Getting started
 
-Setup instructions will be added after the stack configuration and workload are defined.
+Prerequisites: NVIDIA driver, `nvidia-container-toolkit`, CDI spec generated at `/etc/cdi/nvidia.yaml`.
+
+```bash
+git clone <repo>
+cd gpu-observability-stack
+cp .env.example .env        # set GRAFANA_ADMIN_PASSWORD
+podman-compose up -d
+```
+
+- Prometheus: http://127.0.0.1:9090
+- Grafana: http://127.0.0.1:3000
+- DCGM Exporter metrics: http://127.0.0.1:9400/metrics
