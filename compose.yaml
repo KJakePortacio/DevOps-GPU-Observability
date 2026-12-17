@@ -1,6 +1,6 @@
 services:
   dcgm-exporter:
-    image: nvcr.io/nvidia/k8s/dcgm-exporter:${DCGM_EXPORTER_VERSION}
+    image: nvcr.io/nvidia/k8s/dcgm-exporter:4.8.0-4.10.0-distroless@sha256:6cb85cec88759cd5c71565db2dc9b77588ab3a43981bdc87ac5258589bdee1ed
     container_name: dcgm-exporter
     restart: unless-stopped
     hostname: dcgm-exporter
@@ -14,7 +14,7 @@ services:
       - label=disable
 
   prometheus:
-    image: docker.io/prom/prometheus:${PROMETHEUS_VERSION}
+    image: docker.io/prom/prometheus:v3.13.5@sha256:aafa9d694e6a883c02db516d9f6e5b84e14195f49a2a6456a4cca815edda72b9
     container_name: prometheus
     restart: unless-stopped
     hostname: prometheus
@@ -33,7 +33,7 @@ services:
       - --storage.tsdb.retention.time=15d
 
   grafana:
-    image: docker.io/grafana/grafana:${GRAFANA_VERSION}
+    image: docker.io/grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
     container_name: grafana
     restart: unless-stopped
     hostname: grafana
