@@ -4,13 +4,24 @@ services:
     container_name: dcgm-exporter
     restart: unless-stopped
     hostname: dcgm-exporter
+    networks:
+      - observability
     ports:
       - "127.0.0.1:9400:9400"
     environment:
       DCGM_EXPORTER_COLLECT_INTERVAL: "5000"
     devices:
+      # CDI passthrough: gives the container access to the NVIDIA GPU device
+      # nodes (/dev/nvidia*) without running privileged. Requires the NVIDIA
+      # Container Toolkit CDI spec at /etc/cdi/nvidia.yaml on the host.
       - nvidia.com/gpu=all
+    cap_add:
+      # SYS_ADMIN: DCGM requires this to open perf event file descriptors for
+      # hardware counter collection. Scoped to this container only.
+      - SYS_ADMIN
     security_opt:
+      # label=disable: disables SELinux confinement for this container so the
+      # NVIDIA driver device files (labelled with a host type) are accessible.
       - label=disable
 
   prometheus:
@@ -18,14 +29,14 @@ services:
     container_name: prometheus
     restart: unless-stopped
     hostname: prometheus
+    networks:
+      - observability
     ports:
       - "127.0.0.1:9090:9090"
-    extra_hosts:
-      - "host.containers.internal:host-gateway"
     user: "0"
     volumes:
-      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro,z
-      - ./prometheus/rules:/etc/prometheus/rules:ro,z
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro,Z
+      - ./prometheus/rules:/etc/prometheus/rules:ro,Z
       - prometheus-data:/prometheus
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -37,18 +48,22 @@ services:
     container_name: grafana
     restart: unless-stopped
     hostname: grafana
+    networks:
+      - observability
     ports:
       - "127.0.0.1:3000:3000"
-    extra_hosts:
-      - "host.containers.internal:host-gateway"
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
       GF_AUTH_ANONYMOUS_ENABLED: "false"
     volumes:
-      - ./grafana/provisioning:/etc/grafana/provisioning:ro,z
-      - ./grafana/dashboards:/etc/grafana/dashboards:ro,z
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro,Z
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro,Z
       - grafana-data:/var/lib/grafana
+
+networks:
+  observability:
+    driver: bridge
 
 volumes:
   prometheus-data:
