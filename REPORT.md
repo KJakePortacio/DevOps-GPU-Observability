@@ -1,6 +1,6 @@
 # GPU Observability Report
 
-**Status:** Progress report as of 2026-12-18 (Asia/Manila). Sections for work not yet completed are marked pending; no workload or alert results are inferred.
+**Status:** Progress report as of 2026-12-18 (Asia/Manila). Day 3 workload phases A–E were completed and measured. Remaining work is marked pending; no alert results are inferred.
 
 ## 1. Environment
 
@@ -53,7 +53,23 @@ The Day 1 raw scrape is a baseline, not a controlled workload result. The metric
 
 ### Measured phase table
 
-No Day 3 measurements are available in this checkout yet. The phase-by-phase average and maximum table will be written to [evidence/day3-phase-summary.md](evidence/day3-phase-summary.md); until the host run, the values remain `TBD (measured)`. The machine-readable summary is [evidence/day3-phase-summary.json](evidence/day3-phase-summary.json).
+The host run completed phases A–E without a temperature abort. Prometheus and the exporter both used 5-second intervals. The table shows average / maximum during each analysis window, after excluding its first 15 seconds; energy-derived power is the window average. The machine-readable values and phase windows are in [evidence/day3-phase-summary.json](evidence/day3-phase-summary.json), with the generated table in [evidence/day3-phase-summary.md](evidence/day3-phase-summary.md).
+
+| Metric | A idle | B loaded idle | C steady | D heavy | E stopped¹ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| GPU utilization (ratio, avg / max) | 0.0000 / 0.0000 | 0.0000 / 0.0000 | 0.8509 / 0.9400 | 0.9970 / 1.0000 | 0.2222 / 1.0000 |
+| Framebuffer used (MiB, avg / max) | 7.7 / 7.7 | 351.4 / 387.6 | 412.0 / 413.6 | 1734.4 / 1819.6 | 410.3 / 1819.6 |
+| Board power (W, avg / max) | 10.08 / 10.23 | 3.79 / 9.91 | 42.82 / 45.90 | 63.27 / 64.76 | 21.91 / 64.38 |
+| Energy-derived average power (W) | 6.80 | 5.83 | 46.96 | 70.56 | 17.95 |
+| GPU temperature (°C, avg / max) | 57.7 / 58.0 | 56.0 / 57.0 | 70.0 / 73.0 | 70.7 / 71.0 | 58.6 / 70.0 |
+| SM clock (MHz, avg / max) | 1110 / 1110 | 296 / 1110 | 1546 / 1650 | 1426 / 1635 | 1219 / 1597 |
+| Memory clock (MHz, avg / max) | 7001 / 7001 | 1033 / 7001 | 6601 / 7001 | 7001 / 7001 | 7001 / 7001 |
+| Memory utilization (ratio, avg / max) | 0.0000 / 0.0000 | 0.0000 / 0.0000 | 0.6085 / 0.6500 | 0.8567 / 1.0000 | 0.1711 / 0.7700 |
+| GPU-utilization samples | 21 | 21 | 33 | 33 | 9 |
+
+Loading the model raised average framebuffer use from 7.7 MiB to 351.4 MiB while utilization remained zero. Steady inference averaged 0.8509 GPU utilization at the configured 50% duty. Heavy inference averaged 0.9970 utilization, 1734.4 MiB framebuffer use, and 63.27 W board power; its maximum observed temperature was 71 °C. The highest temperature across all phases was 73 °C, below the runner's 85 °C stop threshold.
+
+¹ Phase E includes a shutdown transition. A direct range query found three consecutive samples at E+15 through E+25 seconds still at 100% utilization, 1819.6 MiB framebuffer use, and 64.384 W. At E+30 seconds, utilization was zero, framebuffer use was 7.7 MiB, and board power was about 9.9 W. The phase E average and maximum therefore include this short carryover and should not be read as steady idle; the samples alone do not establish its cause.
 
 ## 4. Stack architecture and pinned versions
 

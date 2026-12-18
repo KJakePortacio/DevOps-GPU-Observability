@@ -1,10 +1,226 @@
 {
-  "generated_at": null,
+  "generated_at": "2026-12-18T13:46:37+00:00",
   "settling_seconds": 15,
   "prometheus_scrape_interval": "5s",
-  "exporter_collect_interval": "TBD (measured)",
+  "exporter_collect_interval": "DCGM_EXPORTER_COLLECT_INTERVAL=5000 (from podman inspect)",
   "sample_count_metric": "DCGM_FI_DEV_GPU_UTIL_RATIO",
-  "phases": [],
+  "phases": [
+    {
+      "phase": "A",
+      "description": "idle (no container)",
+      "start_epoch": 1797600835,
+      "end_epoch": 1797600955,
+      "window_start_epoch": 1797600850,
+      "window_seconds": 105,
+      "sample_count": 21,
+      "metrics": {
+        "gpu_util_ratio": {
+          "average": 0.0,
+          "maximum": 0.0
+        },
+        "fb_used_mib": {
+          "average": 7.6875,
+          "maximum": 7.6875
+        },
+        "board_power_watts": {
+          "average": 10.083047619047619,
+          "maximum": 10.229
+        },
+        "gpu_temp_celsius": {
+          "average": 57.666666666666664,
+          "maximum": 58.0
+        },
+        "sm_clock_mhz": {
+          "average": 1110.0,
+          "maximum": 1110.0
+        },
+        "memory_clock_mhz": {
+          "average": 7001.0,
+          "maximum": 7001.0
+        },
+        "memory_util_ratio": {
+          "average": 0.0,
+          "maximum": 0.0
+        },
+        "energy_derived_watts": {
+          "average": 6.8,
+          "maximum": null
+        }
+      }
+    },
+    {
+      "phase": "B",
+      "description": "model loaded, no inference",
+      "start_epoch": 1797600955,
+      "end_epoch": 1797601076,
+      "window_start_epoch": 1797600970,
+      "window_seconds": 106,
+      "sample_count": 21,
+      "metrics": {
+        "gpu_util_ratio": {
+          "average": 0.0,
+          "maximum": 0.0
+        },
+        "fb_used_mib": {
+          "average": 351.4404761904762,
+          "maximum": 387.625
+        },
+        "board_power_watts": {
+          "average": 3.7933809523809523,
+          "maximum": 9.912
+        },
+        "gpu_temp_celsius": {
+          "average": 56.04761904761905,
+          "maximum": 57.0
+        },
+        "sm_clock_mhz": {
+          "average": 295.7142857142857,
+          "maximum": 1110.0
+        },
+        "memory_clock_mhz": {
+          "average": 1033.1904761904761,
+          "maximum": 7001.0
+        },
+        "memory_util_ratio": {
+          "average": 0.0,
+          "maximum": 0.0
+        },
+        "energy_derived_watts": {
+          "average": 5.83,
+          "maximum": null
+        }
+      }
+    },
+    {
+      "phase": "C",
+      "description": "steady inference (50% duty)",
+      "start_epoch": 1797601076,
+      "end_epoch": 1797601256,
+      "window_start_epoch": 1797601091,
+      "window_seconds": 165,
+      "sample_count": 33,
+      "metrics": {
+        "gpu_util_ratio": {
+          "average": 0.8509090909090908,
+          "maximum": 0.94
+        },
+        "fb_used_mib": {
+          "average": 412.04924242424244,
+          "maximum": 413.625
+        },
+        "board_power_watts": {
+          "average": 42.82487878787879,
+          "maximum": 45.897
+        },
+        "gpu_temp_celsius": {
+          "average": 69.96969696969697,
+          "maximum": 73.0
+        },
+        "sm_clock_mhz": {
+          "average": 1545.7272727272727,
+          "maximum": 1650.0
+        },
+        "memory_clock_mhz": {
+          "average": 6601.242424242424,
+          "maximum": 7001.0
+        },
+        "memory_util_ratio": {
+          "average": 0.6084848484848485,
+          "maximum": 0.65
+        },
+        "energy_derived_watts": {
+          "average": 46.9625,
+          "maximum": null
+        }
+      }
+    },
+    {
+      "phase": "D",
+      "description": "heavy inference (batch=64, seq=512)",
+      "start_epoch": 1797601256,
+      "end_epoch": 1797601438,
+      "window_start_epoch": 1797601271,
+      "window_seconds": 167,
+      "sample_count": 33,
+      "metrics": {
+        "gpu_util_ratio": {
+          "average": 0.996969696969697,
+          "maximum": 1.0
+        },
+        "fb_used_mib": {
+          "average": 1734.4128787878788,
+          "maximum": 1819.625
+        },
+        "board_power_watts": {
+          "average": 63.27254545454545,
+          "maximum": 64.756
+        },
+        "gpu_temp_celsius": {
+          "average": 70.66666666666667,
+          "maximum": 71.0
+        },
+        "sm_clock_mhz": {
+          "average": 1426.2121212121212,
+          "maximum": 1635.0
+        },
+        "memory_clock_mhz": {
+          "average": 7001.0,
+          "maximum": 7001.0
+        },
+        "memory_util_ratio": {
+          "average": 0.8566666666666667,
+          "maximum": 1.0
+        },
+        "energy_derived_watts": {
+          "average": 70.55624999999999,
+          "maximum": null
+        }
+      }
+    },
+    {
+      "phase": "E",
+      "description": "stopped (no container)",
+      "start_epoch": 1797601438,
+      "end_epoch": 1797601498,
+      "window_start_epoch": 1797601453,
+      "window_seconds": 45,
+      "sample_count": 9,
+      "metrics": {
+        "gpu_util_ratio": {
+          "average": 0.2222222222222222,
+          "maximum": 1.0
+        },
+        "fb_used_mib": {
+          "average": 410.34027777777777,
+          "maximum": 1819.625
+        },
+        "board_power_watts": {
+          "average": 21.911,
+          "maximum": 64.384
+        },
+        "gpu_temp_celsius": {
+          "average": 58.55555555555556,
+          "maximum": 70.0
+        },
+        "sm_clock_mhz": {
+          "average": 1219.0,
+          "maximum": 1597.0
+        },
+        "memory_clock_mhz": {
+          "average": 7001.0,
+          "maximum": 7001.0
+        },
+        "memory_util_ratio": {
+          "average": 0.1711111111111111,
+          "maximum": 0.77
+        },
+        "energy_derived_watts": {
+          "average": 17.95,
+          "maximum": null
+        }
+      }
+    }
+  ],
   "query_errors": [],
   "uuid_labels_included": false
 }

@@ -1,29 +1,23 @@
-# Day 3 workload tools
+# Day 3 workload
 
-The Task 1 TensorFlow GPU image project is not present in this checkout's neighboring repositories or documentation. `run-phases.sh` therefore requires `WORKLOAD_IMAGE` to name a TensorFlow GPU image already available to Podman on the host.
+The workload uses the optimized Task 1 image built from `Dockerfile.after` in `/home/kjake/Documents/Code/DevOps/layer-demo/tf-demo`. Its local image tag is `tf-after`; set `WORKLOAD_IMAGE` if the image has a different tag in Podman.
 
-## Host run
+The image contains PyTorch 2.15.0 and Transformers 5.24.1, runs as UID 1001, and sets `HF_HUB_OFFLINE=1`. It bakes `distilbert/distilbert-base-uncased-finetuned-sst-2-english` revision `714eb0fa89d2f80546fda750413ed43d93601a13` under `HF_HOME=/opt/huggingface`. `Dockerfile.after` puts `/opt/venv/bin` first on `PATH` and defines `ENTRYPOINT ["python", "app.py"]`. The runner overrides that entrypoint with `python` and passes `/work/load.py`, so it uses the image's virtual-environment Python.
 
-Run from the repository root. Keep the laptop on AC power and leave its power profile unchanged until the phases finish.
+`load.py` loads the tokenizer and sequence-classification model with the same IDs, revision, `from_pretrained` calls, device selection, `.to(device)`, and `.eval()` sequence as `app.py`. It forces Hugging Face offline mode before importing Transformers.
+
+## Run phases on the host
+
+Start Prometheus, DCGM Exporter, and the Task 1 image in Podman's local image store, then run from this repository root:
 
 ```bash
-export WORKLOAD_IMAGE='your-local-tensorflow-gpu-image'
 workload/run-phases.sh
-python3 workload/analyze.py
 ```
 
-The runner checks the Prometheus readiness endpoint and exporter metrics endpoint before starting. It writes phase epochs to `evidence/day3-phases.csv` and host details to `evidence/day3-environment.txt`. It reads GPU temperature from the exporter at the start of each phase and every 10 seconds, stops the active container if temperature exceeds 85 °C, and marks an interrupted or aborted phase in the CSV.
+The runner checks `http://127.0.0.1:9090/-/ready`, verifies `DCGM_FI_` samples at `http://127.0.0.1:9400/metrics`, and runs `torch.cuda.is_available()` inside the image before starting phases. If CUDA is unavailable, it prints the Task 1 README's `--group-add` hint and exits. It checks exporter temperature at phase start and every 10 seconds; above 85 °C it stops the active container, records the phase as aborted, and exits non-zero. Ctrl-C also stops the active container and records an aborted phase.
 
-Default phase durations can be changed with `PHASE_A_SECONDS` through `PHASE_E_SECONDS`; optional phase F uses `PHASE_F_SECONDS`. Defaults are A idle 120 s, B hold 120 s, C steady 180 s, D heavy 180 s, E stopped 60 s, and F prealloc 60 s. Set `RUN_PREALLOC=1` to enable F. `STEADY_DUTY` defaults to 50 percent. `HOLD_SIZE`, `STEADY_SIZE`, `HEAVY_SIZE`, and `PREALLOC_SIZE` set matrix widths; the runner caps each at 8192.
+Default phases are A idle 120 s (no container), B model loaded without inference 120 s, C steady inference 180 s, D heavy inference 180 s, and E stopped 60 s (no container). Optional phase F runs for 60 s when `RUN_CACHEHOLD=1`. Every duration is configurable with `PHASE_A_SECONDS` through `PHASE_F_SECONDS`.
 
-`load.py` enables TensorFlow memory growth for hold, steady, and heavy. Prealloc deliberately leaves TensorFlow's default allocator behavior in place. The heavy phase uses three 8192 × 8192 float32 matrices at most (768 MiB of matrix storage, before TensorFlow runtime and workspace overhead); the actual VRAM peak is TBD (measured) on the host [verify].
+The inference defaults are a steady batch of 8 at 50% duty and a heavy batch of 64 padded to 512 tokens. Set `STEADY_BATCH`, `STEADY_DUTY`, `HEAVY_BATCH`, or `HEAVY_SEQ` to adjust them. Heavy mode runs continuously and stops if PyTorch's peak allocated GPU memory exceeds 4 GiB. `load.py --mode fill` defaults to 4.5 GiB and refuses allocations that would leave less than 0.5 GiB free. Cachehold defaults to 3 GiB and releases its tensor without calling `torch.cuda.empty_cache()`.
 
-## Analysis and collector comparison
-
-`analyze.py` reads phase epochs, excludes the first 15 seconds, and queries Prometheus at each phase end. It writes `evidence/day3-phase-summary.md` and `evidence/day3-phase-summary.json`. It reports no data clearly and never emits GPU UUID labels.
-
-`scripts/compare-fields.sh` uses Python's standard library to fetch the `etc/` listing and `default-counters.csv` from NVIDIA/dcgm-exporter tag 4.10.0, then compares configured names to the Day 1 raw metric families. Exact names are separated from uncertain literal-prefix matches. Run it where the GitHub API is reachable:
-
-```bash
-scripts/compare-fields.sh
-```
+The run writes epoch boundaries to `evidence/day3-phases.csv` and date, power profile, AC state, exporter collect interval from `podman inspect`, image name, and image digest or ID to `evidence/day3-environment.txt`. The 2026-12-18 A–E run and its Prometheus analysis are recorded in `evidence/day3-phase-summary.md` and `.json`. To refresh the summary after another run, execute `python3 workload/analyze.py` on the GPU host while Prometheus retains the recorded windows.

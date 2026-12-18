@@ -13,7 +13,7 @@ Record setup decisions, configuration changes, workload runs, and observations. 
 | 2026-12-17 (Asia/Manila) | prometheus.yml updated; validated with promtool | scrape_interval 5s; target changed to `dcgm-exporter:9400` on shared network. `promtool check config`: SUCCESS. |
 | 2026-12-17 (Asia/Manila) | Grafana datasource provisioning fixed for Grafana 13 | Added `orgId: 1`, `timeInterval`, fixed uid. Dashboard JSON updated to use `{"type": "prometheus", "uid": "prometheus-gpu-stack"}` datasource reference format required by Grafana 13. |
 | 2026-12-17 (Asia/Manila) | Stack confirmed up; GPU query verified | All three containers running. `DCGM_FI_DEV_GPU_UTIL_RATIO` returns series in both Prometheus and Grafana Explore. `hostname="dcgm-exporter"` confirmed in labels. |
-| 2026-12-18 (Asia/Manila) | Prepared Day 3 workload and analysis tooling | Added TensorFlow workload modes, host phase runner, Prometheus analyzer, and collector comparison script; redacted six pre-existing full GPU UUID values. GPU-host runs and GitHub API comparison are pending; no Day 3 measurements were generated in this restricted execution environment. |
+| 2026-12-18 (Asia/Manila) | Replaced and ran the Day 3 workload with the Task 1 PyTorch inference image | Added offline sentiment inference and allocator modes, host phase runner, Prometheus analyzer, and collector comparison script; redacted six pre-existing full GPU UUID values. Completed phases A–E and analyzed Prometheus data; evidence is in `evidence/day3-*`. No phase exceeded the 85 °C stop threshold. |
 
 ### 2026-12-16 (Asia/Manila)
 
@@ -29,6 +29,7 @@ Record setup decisions, configuration changes, workload runs, and observations. 
 
 ### 2026-12-18 (Asia/Manila)
 
-- Done: Added `workload/load.py`, `workload/run-phases.sh`, `workload/analyze.py`, `scripts/compare-fields.sh`, Day 3 evidence placeholders, and the report draft. Redacted six full GPU UUID values from existing evidence files. Checked the Task 1 project in the sibling directory and documentation; it is not available here, so the runner requires `WORKLOAD_IMAGE`.
-- Blocked: This environment cannot access the GPU, Podman, `nvidia-smi`, or the local stack. Shell network access is restricted, so no GPU phases, Prometheus queries, or GitHub API comparison were run. No measurements were invented.
-- Next: Run the workload phases and analyzer on the Fedora host, then run the collector comparison where GitHub API access is available and replace the placeholders with captured evidence.
+- Done: Added `workload/load.py`, `workload/run-phases.sh`, `workload/analyze.py`, `scripts/compare-fields.sh`, and the report. The Task 1 repository at `/home/kjake/Documents/Code/DevOps/layer-demo/tf-demo` supplied the model ID/revision, baked cache, Python path/entrypoint, and image tag. Redacted six full GPU UUID values from existing evidence files. Completed A–E on AC power with `tf-after` (`sha256:673e2cc9a1b575d0fd84f43d0b728f8f28f5d771af1eb0bc110b3d3e27c20d15`); temperature peaked at 73 °C, below the 85 °C stop threshold. The phase summary and measured results are recorded in `evidence/day3-phase-summary.md` and `REPORT.md`.
+- Observation: The stopped phase E includes a short transition: GPU utilization remained at 1.0 through E+25 seconds and was zero by E+30 seconds. The recorded samples do not establish the cause, so phase E is described as a transition rather than steady idle.
+- Pending: Optional cachehold phase F was not included in the A–E run. The collector comparison still needs GitHub API access; dashboard validation, alert tests, nvtop comparison, and clean-clone verification also remain open.
+- Next: Complete the collector comparison where GitHub API access is available, then continue the remaining validation items.

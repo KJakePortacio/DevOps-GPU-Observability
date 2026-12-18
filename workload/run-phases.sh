@@ -8,9 +8,9 @@ cd "$REPO_ROOT"
 PHASE_CSV="$REPO_ROOT/evidence/day3-phases.csv"
 ENVIRONMENT_FILE="$REPO_ROOT/evidence/day3-environment.txt"
 READY_URL="http://127.0.0.1:9090/-/ready"
-PROM_METRICS_URL="http://127.0.0.1:9400/metrics"
-TEMPERATURE_URL="$PROM_METRICS_URL"
+EXPORTER_METRICS_URL="http://127.0.0.1:9400/metrics"
 TEMPERATURE_LIMIT=85
+WORKLOAD_IMAGE="${WORKLOAD_IMAGE:-tf-after}"
 
 PHASE_A_SECONDS="${PHASE_A_SECONDS:-120}"
 PHASE_B_SECONDS="${PHASE_B_SECONDS:-120}"
@@ -18,12 +18,12 @@ PHASE_C_SECONDS="${PHASE_C_SECONDS:-180}"
 PHASE_D_SECONDS="${PHASE_D_SECONDS:-180}"
 PHASE_E_SECONDS="${PHASE_E_SECONDS:-60}"
 PHASE_F_SECONDS="${PHASE_F_SECONDS:-60}"
-HOLD_SIZE="${HOLD_SIZE:-8192}"
-STEADY_SIZE="${STEADY_SIZE:-4096}"
-HEAVY_SIZE="${HEAVY_SIZE:-8192}"
+STEADY_BATCH="${STEADY_BATCH:-8}"
 STEADY_DUTY="${STEADY_DUTY:-50}"
-PREALLOC_SIZE="${PREALLOC_SIZE:-8192}"
-RUN_PREALLOC="${RUN_PREALLOC:-0}"
+HEAVY_BATCH="${HEAVY_BATCH:-64}"
+HEAVY_SEQ="${HEAVY_SEQ:-512}"
+CACHEHOLD_GIB="${CACHEHOLD_GIB:-3}"
+RUN_CACHEHOLD="${RUN_CACHEHOLD:-0}"
 
 ACTIVE_PHASE=""
 ACTIVE_DESCRIPTION=""
@@ -36,15 +36,9 @@ die() {
   exit 1
 }
 
-validate_seconds() {
+validate_positive_int() {
   local name="$1" value="$2"
   [[ "$value" =~ ^[1-9][0-9]*$ ]] || die "$name must be a positive integer; received '$value'"
-}
-
-validate_size() {
-  local name="$1" value="$2"
-  [[ "$value" =~ ^[1-9][0-9]*$ ]] || die "$name must be a positive integer; received '$value'"
-  (( value <= 8192 )) || die "$name must be no greater than 8192 for the 6 GB GPU"
 }
 
 csv_append() {
@@ -89,7 +83,11 @@ on_signal() {
 }
 
 on_exit() {
+  local exit_status=$?
   stop_workload || true
+  if [[ -n "$ACTIVE_PHASE" && "$exit_status" -ne 0 ]]; then
+    record_aborted_phase "runner exited with status $exit_status"
+  fi
 }
 
 trap 'on_signal INT' INT
@@ -97,9 +95,8 @@ trap 'on_signal TERM' TERM
 trap on_exit EXIT
 
 check_services() {
-  python3 - "$READY_URL" "$PROM_METRICS_URL" <<'PY'
+  python3 - "$READY_URL" "$EXPORTER_METRICS_URL" <<'PY'
 import sys
-import urllib.error
 import urllib.request
 
 ready_url, metrics_url = sys.argv[1:]
@@ -114,10 +111,10 @@ except Exception as exc:
 try:
     with urllib.request.urlopen(metrics_url, timeout=5) as response:
         if response.status != 200:
-            raise RuntimeError(f"exporter metrics endpoint returned HTTP {response.status}")
+            raise RuntimeError(f"Exporter metrics endpoint returned HTTP {response.status}")
         text = response.read().decode("utf-8", errors="replace")
 except Exception as exc:
-    print(f"DCGM Exporter metrics are unavailable at {metrics_url}: {exc}", file=sys.stderr)
+    print(f"Exporter metrics are unavailable at {metrics_url}: {exc}", file=sys.stderr)
     raise SystemExit(1)
 
 if not any(line.startswith("DCGM_FI_") for line in text.splitlines()):
@@ -126,8 +123,29 @@ if not any(line.startswith("DCGM_FI_") for line in text.splitlines()):
 PY
 }
 
+check_cuda_visibility() {
+  local output last_line
+  if ! output="$(podman run --rm \
+    --device nvidia.com/gpu=all \
+    --security-opt=label=disable \
+    --entrypoint python \
+    "$WORKLOAD_IMAGE" \
+    -c 'import torch; print(torch.cuda.is_available())' 2>&1)"; then
+    printf '%s\n' "$output" >&2
+    printf 'GPU is not visible; add --group-add "$(getent group render | cut -d: -f2)" to the podman run command, then retry.\n' >&2
+    return 1
+  fi
+  last_line="$(printf '%s\n' "$output" | tail -n 1 | tr -d '\r')"
+  if [[ "$last_line" != "True" ]]; then
+    printf '%s\n' "$output" >&2
+    printf 'GPU is not visible; add --group-add "$(getent group render | cut -d: -f2)" to the podman run command, then retry.\n' >&2
+    return 1
+  fi
+  printf 'PyTorch CUDA visibility: %s\n' "$last_line"
+}
+
 read_temperature() {
-  python3 - "$TEMPERATURE_URL" <<'PY'
+  python3 - "$EXPORTER_METRICS_URL" <<'PY'
 import math
 import sys
 import urllib.request
@@ -205,23 +223,29 @@ record_environment() {
 
   image_json="$(podman image inspect "$WORKLOAD_IMAGE" 2>/dev/null)" || \
     die "WORKLOAD_IMAGE '$WORKLOAD_IMAGE' is not available locally; build or pull it before the run."
-  image_digest="$(python3 -c 'import json,sys; x=json.loads(sys.stdin.read()); x=x[0] if isinstance(x,list) else x; d=x.get("Digest") or ""; repos=x.get("RepoDigests") or []; d=d or (repos[0].rsplit("@",1)[-1] if repos else ""); d=d or x.get("Id") or "TBD (measured)"; print(d)' <<< "$image_json")"
+  image_digest="$(python3 -c 'import json,sys; x=json.loads(sys.stdin.read()); x=x[0] if isinstance(x,list) else x; d=x.get("Digest") or ""; repos=x.get("RepoDigests") or []; d=d or (repos[0].rsplit("@",1)[-1] if repos else ""); d=d or x.get("Id") or "unavailable"; print(d)' <<< "$image_json")"
 
   {
     printf '\n## Run recorded %s\n' "$recorded_at"
     printf 'Date: %s\n' "$recorded_at"
     printf 'Power profile: %s\n' "$power_profile"
-    printf 'AC adapter online state: %s\n' "$ac_state"
-    printf 'Exporter collect-interval environment: %s\n' "$exporter_interval"
+    printf 'AC adapter online state from /sys/class/power_supply: %s\n' "$ac_state"
+    printf 'Exporter collect-interval environment: %s (from podman inspect)\n' "$exporter_interval"
     printf 'Workload image: %s\n' "$WORKLOAD_IMAGE"
     printf 'Workload image digest or local image ID: %s\n' "$image_digest"
-    printf 'GPU UUIDs: redacted; not recorded\n'
+    printf 'GPU UUIDs: not recorded\n'
   } >> "$ENVIRONMENT_FILE"
 }
 
 run_phase() {
   local phase="$1" description="$2" duration="$3" mode="${4:-}"
-  local size="${5:-}" duty="${6:-50}" deadline interval wait_status end_epoch phase_started_mono
+  if (( $# >= 4 )); then
+    shift 4
+  else
+    shift "$#"
+  fi
+  local deadline interval wait_status end_epoch phase_started_mono
+  local -a mode_args=("$@")
   ACTIVE_PHASE="$phase"
   ACTIVE_DESCRIPTION="$description"
   ACTIVE_START="$(date +%s)"
@@ -236,8 +260,9 @@ run_phase() {
       --device nvidia.com/gpu=all \
       --security-opt=label=disable \
       -v "$PWD/workload:/work:ro,Z" \
-      "$WORKLOAD_IMAGE" python /work/load.py \
-      --mode "$mode" --duration "$duration" --size "$size" --duty "$duty" &
+      --entrypoint python \
+      "$WORKLOAD_IMAGE" /work/load.py \
+      --mode "$mode" --duration "$duration" "${mode_args[@]}" &
     RUN_PID=$!
   else
     printf 'Starting phase %s (%s), duration %ss, no workload container.\n' "$phase" "$description" "$duration"
@@ -269,28 +294,42 @@ run_phase() {
 }
 
 printf '%s\n' 'Reminder: keep the laptop on AC power and do not change the power profile during the run.'
-[[ -n "${WORKLOAD_IMAGE:-}" ]] || die "Set WORKLOAD_IMAGE to the TensorFlow GPU image name before running."
 command -v podman >/dev/null 2>&1 || die "podman is not installed or not on PATH."
-command -v python3 >/dev/null 2>&1 || die "python3 is required for the host-side HTTP and evidence helpers."
+command -v python3 >/dev/null 2>&1 || die "python3 is required for host-side HTTP and evidence helpers."
 
 for setting in \
   "PHASE_A_SECONDS:$PHASE_A_SECONDS" "PHASE_B_SECONDS:$PHASE_B_SECONDS" \
   "PHASE_C_SECONDS:$PHASE_C_SECONDS" "PHASE_D_SECONDS:$PHASE_D_SECONDS" \
   "PHASE_E_SECONDS:$PHASE_E_SECONDS" "PHASE_F_SECONDS:$PHASE_F_SECONDS"; do
-  validate_seconds "${setting%%:*}" "${setting#*:}"
+  validate_positive_int "${setting%%:*}" "${setting#*:}"
 done
-validate_size HOLD_SIZE "$HOLD_SIZE"
-validate_size STEADY_SIZE "$STEADY_SIZE"
-validate_size HEAVY_SIZE "$HEAVY_SIZE"
-validate_size PREALLOC_SIZE "$PREALLOC_SIZE"
+validate_positive_int STEADY_BATCH "$STEADY_BATCH"
+validate_positive_int HEAVY_BATCH "$HEAVY_BATCH"
+validate_positive_int HEAVY_SEQ "$HEAVY_SEQ"
 python3 - "$STEADY_DUTY" <<'PY' || die "STEADY_DUTY must be a number between 0 and 100."
+import math
 import sys
-value = float(sys.argv[1])
-raise SystemExit(0 if 0 <= value <= 100 else 1)
+try:
+    value = float(sys.argv[1])
+except ValueError:
+    raise SystemExit(1)
+raise SystemExit(0 if math.isfinite(value) and 0 <= value <= 100 else 1)
 PY
-[[ "$RUN_PREALLOC" == "0" || "$RUN_PREALLOC" == "1" ]] || die "RUN_PREALLOC must be 0 or 1."
+python3 - "$CACHEHOLD_GIB" <<'PY' || die "CACHEHOLD_GIB must be a positive finite number."
+import math
+import sys
+try:
+    value = float(sys.argv[1])
+except ValueError:
+    raise SystemExit(1)
+raise SystemExit(0 if math.isfinite(value) and value > 0 else 1)
+PY
+[[ "$RUN_CACHEHOLD" == "0" || "$RUN_CACHEHOLD" == "1" ]] || die "RUN_CACHEHOLD must be 0 or 1."
 
 check_services || die "Preflight failed; start Prometheus and DCGM Exporter, then retry."
+podman image exists "$WORKLOAD_IMAGE" || die "WORKLOAD_IMAGE '$WORKLOAD_IMAGE' is not available in Podman's local image store."
+check_cuda_visibility || die "CUDA is unavailable in the workload image; no phases were started."
+
 if [[ ! -e "$PHASE_CSV" || ! -s "$PHASE_CSV" ]]; then
   printf 'phase,start_epoch,end_epoch,description\n' > "$PHASE_CSV"
 elif [[ "$(head -n 1 "$PHASE_CSV")" != "phase,start_epoch,end_epoch,description" ]]; then
@@ -299,12 +338,15 @@ fi
 record_environment
 
 run_phase A "idle (no container)" "$PHASE_A_SECONDS"
-run_phase B "hold" "$PHASE_B_SECONDS" hold "$HOLD_SIZE" 50
-run_phase C "steady" "$PHASE_C_SECONDS" steady "$STEADY_SIZE" "$STEADY_DUTY"
-run_phase D "heavy" "$PHASE_D_SECONDS" heavy "$HEAVY_SIZE" 100
+run_phase B "model loaded, no inference" "$PHASE_B_SECONDS" hold
+run_phase C "steady inference (${STEADY_DUTY}% duty)" "$PHASE_C_SECONDS" steady \
+  --batch "$STEADY_BATCH" --duty "$STEADY_DUTY"
+run_phase D "heavy inference (batch=${HEAVY_BATCH}, seq=${HEAVY_SEQ})" "$PHASE_D_SECONDS" heavy \
+  --batch "$HEAVY_BATCH" --seq "$HEAVY_SEQ"
 run_phase E "stopped (no container)" "$PHASE_E_SECONDS"
-if [[ "$RUN_PREALLOC" == "1" ]]; then
-  run_phase F "prealloc false-positive demo" "$PHASE_F_SECONDS" prealloc "$PREALLOC_SIZE" 50
+if [[ "$RUN_CACHEHOLD" == "1" ]]; then
+  run_phase F "PyTorch cachehold (${CACHEHOLD_GIB} GiB reserved while idle)" "$PHASE_F_SECONDS" cachehold \
+    --gib "$CACHEHOLD_GIB"
 fi
 
 printf 'Phase run complete. Timestamps: %s\nEnvironment: %s\n' "$PHASE_CSV" "$ENVIRONMENT_FILE"

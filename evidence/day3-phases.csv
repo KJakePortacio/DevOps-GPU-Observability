@@ -1,0 +1,6 @@
+phase,start_epoch,end_epoch,description
+A,1797600835,1797600955,"idle (no container)"
+B,1797600955,1797601076,"model loaded, no inference"
+C,1797601076,1797601256,"steady inference (50% duty)"
+D,1797601256,1797601438,"heavy inference (batch=64, seq=512)"
+E,1797601438,1797601498,"stopped (no container)"
