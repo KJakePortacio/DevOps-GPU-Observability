@@ -25,7 +25,7 @@ commit: adbd28c39b60f8eb7e03115b5ac61e58703f0ce7
 ~~~
 time="2026-12-16T21:00:17+08:00" level=info msg="Found 3 CDI devices"
 nvidia.com/gpu=0
-nvidia.com/gpu=GPU-cd43cde2-da9e-37d5-b215-32d1e698ea27
+nvidia.com/gpu=GPU-REDACTED
 nvidia.com/gpu=all
 ~~~
 
