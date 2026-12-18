@@ -1,0 +1,10 @@
+{
+  "generated_at": null,
+  "settling_seconds": 15,
+  "prometheus_scrape_interval": "5s",
+  "exporter_collect_interval": "TBD (measured)",
+  "sample_count_metric": "DCGM_FI_DEV_GPU_UTIL_RATIO",
+  "phases": [],
+  "query_errors": [],
+  "uuid_labels_included": false
+}
