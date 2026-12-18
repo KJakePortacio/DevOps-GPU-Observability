@@ -13,6 +13,7 @@ Record setup decisions, configuration changes, workload runs, and observations. 
 | 2026-12-17 (Asia/Manila) | prometheus.yml updated; validated with promtool | scrape_interval 5s; target changed to `dcgm-exporter:9400` on shared network. `promtool check config`: SUCCESS. |
 | 2026-12-17 (Asia/Manila) | Grafana datasource provisioning fixed for Grafana 13 | Added `orgId: 1`, `timeInterval`, fixed uid. Dashboard JSON updated to use `{"type": "prometheus", "uid": "prometheus-gpu-stack"}` datasource reference format required by Grafana 13. |
 | 2026-12-17 (Asia/Manila) | Stack confirmed up; GPU query verified | All three containers running. `DCGM_FI_DEV_GPU_UTIL_RATIO` returns series in both Prometheus and Grafana Explore. `hostname="dcgm-exporter"` confirmed in labels. |
+| 2026-12-18 (Asia/Manila) | Prepared Day 3 workload and analysis tooling | Added TensorFlow workload modes, host phase runner, Prometheus analyzer, and collector comparison script; redacted six pre-existing full GPU UUID values. GPU-host runs and GitHub API comparison are pending; no Day 3 measurements were generated in this restricted execution environment. |
 
 ### 2026-12-16 (Asia/Manila)
 
@@ -25,3 +26,9 @@ Record setup decisions, configuration changes, workload runs, and observations. 
 - Done: All images pinned to tag@digest; compose stack on named network; prometheus.yml validated; Grafana 13 provisioning fixed; GPU series confirmed in Explore.
 - Blocked: Grafana port 3000 conflict (stale rootlessport) required manual kill on each restart.
 - Next: 2026-12-18 — workload phases and metric characterisation.
+
+### 2026-12-18 (Asia/Manila)
+
+- Done: Added `workload/load.py`, `workload/run-phases.sh`, `workload/analyze.py`, `scripts/compare-fields.sh`, Day 3 evidence placeholders, and the report draft. Redacted six full GPU UUID values from existing evidence files. Checked the Task 1 project in the sibling directory and documentation; it is not available here, so the runner requires `WORKLOAD_IMAGE`.
+- Blocked: This environment cannot access the GPU, Podman, `nvidia-smi`, or the local stack. Shell network access is restricted, so no GPU phases, Prometheus queries, or GitHub API comparison were run. No measurements were invented.
+- Next: Run the workload phases and analyzer on the Fedora host, then run the collector comparison where GitHub API access is available and replace the placeholders with captured evidence.

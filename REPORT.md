@@ -1,6 +1,6 @@
 # GPU Observability Report
 
-**Status:** Progress report as of 2026-12-17 (Asia/Manila). Sections for work not yet completed are marked pending; no workload or alert results are inferred.
+**Status:** Progress report as of 2026-12-18 (Asia/Manila). Sections for work not yet completed are marked pending; no workload or alert results are inferred.
 
 ## 1. Environment
 
@@ -23,31 +23,37 @@ The CDI device list includes `nvidia.com/gpu=all`. On 2026-12-16, a CUDA base co
 
 ## 2. DCGM, DCGM Exporter and nvtop
 
-The DCGM Exporter image is `nvcr.io/nvidia/k8s/dcgm-exporter:4.8.0-4.10.0-distroless`. Its startup log records successful DCGM and NVML initialization and an HTTP metrics endpoint on port 9400. The Day 1 capture contains 15 metric families; their names and descriptions are listed in [evidence/day1-metric-inventory.md](evidence/day1-metric-inventory.md).
+**DCGM** is NVIDIA's host-level GPU management and telemetry framework. It supports monitoring, health checks, diagnostics, configuration, accounting, APIs, and command-line tools. In this stack, DCGM runs inside DCGM Exporter; the Day 1 log records successful DCGM and NVML initialization. See NVIDIA's [DCGM overview](https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/).
 
-The exporter reports that DCP profiling is unsupported for this GPU. It skips the configured profiling fields `DCGM_FI_PROF_GR_ENGINE_UTIL_RATIO`, `DCGM_FI_PROF_TENSOR_UTIL_RATIO`, `DCGM_FI_PROF_DRAM_UTIL_RATIO`, `DCGM_FI_PROF_PCIE_TX_BYTES_PER_SECOND`, and `DCGM_FI_PROF_PCIE_RX_BYTES_PER_SECOND`. The exporter log is [evidence/day1-exporter.log](evidence/day1-exporter.log).
+**DCGM Exporter** selects DCGM fields, exposes them in Prometheus text format at `/metrics`, and lets Prometheus scrape those samples. This project scrapes `127.0.0.1:9400` through the exporter and stores history in Prometheus for Grafana dashboards and alert rules. The running image is `nvcr.io/nvidia/k8s/dcgm-exporter:4.8.0-4.10.0-distroless`; the Day 1 capture contains 15 metric families listed in [evidence/day1-metric-inventory.md](evidence/day1-metric-inventory.md). See NVIDIA's [DCGM Exporter reference](https://docs.nvidia.com/datacenter/dcgm/latest/reference/command-line-reference/dcgm-exporter.html).
 
-**nvtop:** Pending. Installation, observation during a workload, and comparison with Prometheus are planned for Day 3.
+**nvtop** is a local, interactive GPU process monitor, useful for checking current utilization, memory, temperature, power, and processes while a workload runs. It is useful for immediate host-side inspection; it does not provide this stack's retained history or alerting. See the [nvtop project](https://github.com/Syllo/nvtop). Installation and a live comparison with Prometheus remain pending.
+
+The exporter log says DCP profiling is unsupported on this GPU and records skipped PROF fields. Those metrics provide more specific engine, SM, tensor-pipe, and memory-interface activity signals than the device-level utilization ratio; see NVIDIA's [profiling metric overview](https://docs.nvidia.com/datacenter/dcgm/latest/learn/modules/profiling.html). The exact fields absent from the Day 1 capture are listed in Section 7.
 
 ## 3. Metrics that matter
 
-The raw capture is a single baseline scrape, not a controlled workload measurement. The GPU utilization metric is a ratio from 0 to 1; memory values are bytes. Values below are from [evidence/raw-metrics/day1-metrics-raw.txt](evidence/raw-metrics/day1-metrics-raw.txt) unless otherwise noted.
+The Day 1 raw scrape is a baseline, not a controlled workload result. The metrics below use the units encoded in the exposed family names and are grouped by the operational question they help answer.
 
-| Metric | Baseline observation | Notes |
-| --- | ---: | --- |
-| `DCGM_FI_DEV_GPU_UTIL_RATIO` | `0.02` (2%) | One sample only; not a workload-phase result. |
-| `DCGM_FI_DEV_FB_USED_BYTES` | 8,257,536 B | Used framebuffer memory. |
-| `DCGM_FI_DEV_FB_FREE_BYTES` | 6,099,763,200 B | Free framebuffer memory. |
-| `DCGM_FI_DEV_FB_CAPACITY_BYTES` | 6,442,450,944 B | Includes reserved framebuffer memory. |
-| `DCGM_FI_DEV_FB_RESERVED_BYTES` | 334,430,208 B | Capacity is greater than used + free by this reserved amount. |
-| `DCGM_FI_DEV_BOARD_POWER_WATTS` | 749.673 W in the initial capture | An unexplained outlier; it was not reproduced in the follow-up cross-check. The follow-up recorded approximately 8.89 W from `nvidia-smi`; the power limit was `[N/A]`. See [evidence/day1-power-crosscheck.txt](evidence/day1-power-crosscheck.txt). |
-| `DCGM_FI_DEV_GPU_TEMP_CELSIUS` | 50 °C | Initial capture; a later cross-check observed about 57 °C. |
-| `DCGM_FI_DEV_SM_CLOCK_HERTZ` | 1.492 GHz | Initial capture. |
-| `DCGM_FI_DEV_MEMORY_CLOCK_HERTZ` | 7.001 GHz | Initial capture. |
+### Is the GPU doing work?
 
-For allocatable-memory headroom, compare used memory with `used + free`; the reported capacity also includes reserved memory. GPU utilization indicates activity during the sample window and is not a measurement of SM, DRAM, or tensor-pipe activity. The profiling fields needed for those activity measures were not exposed on this GPU.
+- `DCGM_FI_DEV_GPU_UTIL_RATIO` is a coarse activity ratio over the sample interval. A nonzero value indicates that GPU work was active during part of that interval; it does not say how many SMs were occupied, which instruction pipes were active, or whether the workload saturated compute. The exporter log says the more specific PROF activity fields are unsupported on this card.
+- `DCGM_FI_DEV_MEMORY_UTIL_RATIO` helps distinguish a memory-active phase from one with little observed memory activity. It is a utilization signal, not a byte count.
+- `DCGM_FI_DEV_ENC_UTIL_RATIO` and `DCGM_FI_DEV_DEC_UTIL_RATIO` show whether video encode or decode engines are active, useful for AI pipelines that include media ingest or output.
 
-**Workload characterization:** Pending. No workload phase timestamps or phase-by-phase measurements have been recorded; see [evidence/phase-timestamps/README.md](evidence/phase-timestamps/README.md).
+### Is GPU memory filling up?
+
+- `DCGM_FI_DEV_FB_USED_BYTES` tracks allocated framebuffer memory. A sustained increase during model load or inference can reveal rising device-memory pressure before an out-of-memory failure. Values are bytes; the phase summary converts them to MiB for readability.
+
+### Is the GPU power- or thermally-limited?
+
+- `DCGM_FI_DEV_BOARD_POWER_WATTS` gives instantaneous board-power samples; `DCGM_FI_DEV_GPU_ENERGY_JOULES_TOTAL` is a cumulative counter. The analysis derives average watts from the counter increase over each phase window, which provides a second power estimate.
+- `DCGM_FI_DEV_GPU_TEMP_CELSIUS` tracks GPU temperature during each phase and is also used by the phase runner's 85 °C safety stop.
+- `DCGM_FI_DEV_SM_CLOCK_HERTZ` and `DCGM_FI_DEV_MEMORY_CLOCK_HERTZ` show core and memory clock behavior. A change alongside higher temperature or power can help explain a phase, but clock values alone do not prove a throttle condition. The summary converts them to MHz.
+
+### Measured phase table
+
+No Day 3 measurements are available in this checkout yet. The phase-by-phase average and maximum table will be written to [evidence/day3-phase-summary.md](evidence/day3-phase-summary.md); until the host run, the values remain `TBD (measured)`. The machine-readable summary is [evidence/day3-phase-summary.json](evidence/day3-phase-summary.json).
 
 ## 4. Stack architecture and pinned versions
 
@@ -93,6 +99,15 @@ The file [prometheus/tests/gpu-alerts.test.yml](prometheus/tests/gpu-alerts.test
 | No mock-only XID or temperature demonstrations have been run. | The exporter reports DCP profiling unsupported. Profiling fields are skipped; the captured output also lacks XID, throttle-reason, and ECC metrics. | PROF fields, ECC, XID behavior, multi-GPU behavior, and NVLink remain unverified here. |
 
 The absence of a field in this capture should not be read as verification of its behavior on datacenter hardware.
+
+### Metric families absent from the Day 1 capture
+
+This list comes only from [evidence/day1-metric-inventory.md](evidence/day1-metric-inventory.md) and its raw metrics source. The Day 1 exporter log was reviewed: it explains that DCP profiling is unsupported and logs five skipped PROF fields. It does not state a cause for the other absent families.
+
+- `DCGM_FI_PROF_*`: not exposed. The log reports DCP profiling unsupported for this GPU and skips `DCGM_FI_PROF_GR_ENGINE_UTIL_RATIO`, `DCGM_FI_PROF_TENSOR_UTIL_RATIO`, `DCGM_FI_PROF_DRAM_UTIL_RATIO`, `DCGM_FI_PROF_PCIE_TX_BYTES_PER_SECOND`, and `DCGM_FI_PROF_PCIE_RX_BYTES_PER_SECOND`.
+- XID error metrics: not present in the Day 1 inventory; cause `[verify]`.
+- Throttle-reason metrics: not present in the Day 1 inventory; cause `[verify]`.
+- ECC metrics: not present in the Day 1 inventory; cause `[verify]`.
 
 ## 8. Obstacle log
 
