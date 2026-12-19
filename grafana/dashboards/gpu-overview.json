@@ -1,83 +1,714 @@
 {
-  "title": "GPU Overview",
-  "uid": "gpu-overview",
-  "schemaVersion": 38,
-  "refresh": "5s",
-  "time": { "from": "now-1h", "to": "now" },
+  "annotations": {
+    "list": []
+  },
+  "description": "Provisioned per-device GPU telemetry from DCGM Exporter.",
+  "editable": true,
   "panels": [
     {
-      "id": 1, "type": "gauge", "title": "GPU Temperature (°C)",
-      "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
-      "targets": [{ "expr": "DCGM_FI_DEV_GPU_TEMP_CELSIUS", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } }],
-      "fieldConfig": { "defaults": { "min": 0, "max": 100, "thresholds": { "steps": [
-        { "color": "green", "value": null }, { "color": "yellow", "value": 75 }, { "color": "red", "value": 85 }
-      ]}}}
+      "collapsed": false,
+      "description": "Latest per-device readings for the selected GPU or GPUs.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "panels": [],
+      "title": "Now",
+      "type": "row",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-gpu-stack"
+      }
     },
     {
-      "id": 2, "type": "gauge", "title": "GPU Utilization",
-      "gridPos": { "x": 4, "y": 0, "w": 4, "h": 4 },
-      "targets": [{ "expr": "DCGM_FI_DEV_GPU_UTIL_RATIO * 100", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } }],
-      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "thresholds": { "steps": [
-        { "color": "green", "value": null }, { "color": "yellow", "value": 75 }, { "color": "red", "value": 95 }
-      ]}}}
-    },
-    {
-      "id": 3, "type": "gauge", "title": "Memory Utilization",
-      "gridPos": { "x": 8, "y": 0, "w": 4, "h": 4 },
-      "targets": [{ "expr": "DCGM_FI_DEV_MEMORY_UTIL_RATIO * 100", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } }],
-      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "thresholds": { "steps": [
-        { "color": "green", "value": null }, { "color": "yellow", "value": 80 }, { "color": "red", "value": 95 }
-      ]}}}
-    },
-    {
-      "id": 4, "type": "gauge", "title": "Power Draw (W)",
-      "gridPos": { "x": 12, "y": 0, "w": 4, "h": 4 },
-      "targets": [{ "expr": "DCGM_FI_DEV_BOARD_POWER_WATTS", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } }],
-      "fieldConfig": { "defaults": { "unit": "watt", "min": 0, "max": 60, "thresholds": { "steps": [
-        { "color": "green", "value": null }, { "color": "yellow", "value": 45 }, { "color": "red", "value": 58 }
-      ]}}}
-    },
-    {
-      "id": 5, "type": "timeseries", "title": "Framebuffer Memory",
-      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 6 },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-gpu-stack"
+      },
+      "description": "Latest DCGM_FI_DEV_GPU_UTIL_RATIO sample, shown as a ratio. This is a coarse kernel-active-time proxy for SM utilisation. [align with Day 5 alert rules]",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 1
+      },
+      "id": 2,
       "targets": [
-        { "expr": "DCGM_FI_DEV_FB_USED_BYTES", "legendFormat": "Used", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } },
-        { "expr": "DCGM_FI_DEV_FB_FREE_BYTES", "legendFormat": "Free", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } },
-        { "expr": "DCGM_FI_DEV_FB_RESERVED_BYTES", "legendFormat": "Reserved", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } }
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-gpu-stack"
+          },
+          "editorMode": "code",
+          "expr": "DCGM_FI_DEV_GPU_UTIL_RATIO{gpu=~\"$gpu\"}",
+          "legendFormat": "{{modelName}} gpu{{gpu}}",
+          "range": true,
+          "refId": "A"
+        }
       ],
-      "fieldConfig": { "defaults": { "unit": "bytes" } }
+      "title": "GPU utilisation",
+      "type": "stat",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      }
     },
     {
-      "id": 6, "type": "timeseries", "title": "Clock Frequencies",
-      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 6 },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-gpu-stack"
+      },
+      "description": "Framebuffer used bytes divided by used plus free bytes. Reserved memory is excluded from allocatable memory. [align with Day 5 alert rules]",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.8
+              },
+              {
+                "color": "red",
+                "value": 0.95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 1
+      },
+      "id": 3,
       "targets": [
-        { "expr": "DCGM_FI_DEV_SM_CLOCK_HERTZ", "legendFormat": "SM Clock", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } },
-        { "expr": "DCGM_FI_DEV_MEMORY_CLOCK_HERTZ", "legendFormat": "Memory Clock", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } }
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-gpu-stack"
+          },
+          "editorMode": "code",
+          "expr": "(DCGM_FI_DEV_FB_USED_BYTES{gpu=~\"$gpu\"}) / (DCGM_FI_DEV_FB_USED_BYTES{gpu=~\"$gpu\"} + DCGM_FI_DEV_FB_FREE_BYTES{gpu=~\"$gpu\"})",
+          "legendFormat": "{{modelName}} gpu{{gpu}}",
+          "range": true,
+          "refId": "A"
+        }
       ],
-      "fieldConfig": { "defaults": { "unit": "hertz" } }
+      "title": "Memory used / allocatable",
+      "type": "stat",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      }
     },
     {
-      "id": 7, "type": "timeseries", "title": "Energy Consumed (J)",
-      "gridPos": { "x": 0, "y": 10, "w": 8, "h": 5 },
-      "targets": [{ "expr": "DCGM_FI_DEV_GPU_ENERGY_JOULES_TOTAL", "legendFormat": "Energy", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } }],
-      "fieldConfig": { "defaults": { "unit": "joule" } }
-    },
-    {
-      "id": 8, "type": "timeseries", "title": "Encoder / Decoder Utilization",
-      "gridPos": { "x": 8, "y": 10, "w": 8, "h": 5 },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-gpu-stack"
+      },
+      "description": "One-minute rate of the cumulative GPU energy counter, reported as average watts over that rate window. The Day 3 model-loaded/no-inference phase measured 5.83 W from this rate versus 3.79 W from BOARD_POWER_WATTS (53.7% above the gauge); this energy-derived reading is used as the primary estimate. [align with Day 5 alert rules]",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 1
+      },
+      "id": 4,
       "targets": [
-        { "expr": "DCGM_FI_DEV_ENC_UTIL_RATIO * 100", "legendFormat": "Encoder", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } },
-        { "expr": "DCGM_FI_DEV_DEC_UTIL_RATIO * 100", "legendFormat": "Decoder", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } }
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-gpu-stack"
+          },
+          "editorMode": "code",
+          "expr": "rate(DCGM_FI_DEV_GPU_ENERGY_JOULES_TOTAL{gpu=~\"$gpu\"}[1m])",
+          "legendFormat": "{{modelName}} gpu{{gpu}}",
+          "range": true,
+          "refId": "A"
+        }
       ],
-      "fieldConfig": { "defaults": { "unit": "percent" } }
+      "title": "Power",
+      "type": "stat",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      }
     },
     {
-      "id": 9, "type": "stat", "title": "PCIe Replay Total",
-      "gridPos": { "x": 16, "y": 10, "w": 8, "h": 5 },
-      "targets": [{ "expr": "DCGM_FI_DEV_PCIE_REPLAY_TOTAL", "datasource": { "type": "prometheus", "uid": "prometheus-gpu-stack" } }],
-      "fieldConfig": { "defaults": { "thresholds": { "steps": [
-        { "color": "green", "value": null }, { "color": "red", "value": 1 }
-      ]}}}
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-gpu-stack"
+      },
+      "description": "Latest DCGM_FI_DEV_GPU_TEMP_CELSIUS reading from the device temperature metric. [align with Day 5 alert rules]",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 85
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 1
+      },
+      "id": 5,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-gpu-stack"
+          },
+          "editorMode": "code",
+          "expr": "DCGM_FI_DEV_GPU_TEMP_CELSIUS{gpu=~\"$gpu\"}",
+          "legendFormat": "{{modelName}} gpu{{gpu}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Temperature",
+      "type": "stat",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      }
+    },
+    {
+      "collapsed": false,
+      "description": "Core time-series views for GPU activity, framebuffer memory, and power.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
+      "id": 6,
+      "panels": [],
+      "title": "Required panels",
+      "type": "row",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-gpu-stack"
+      }
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-gpu-stack"
+      },
+      "description": "GPU_UTIL only says a kernel was running during the sample window; it is a proxy for SM utilisation. PROF_SM_ACTIVE would measure actual SM activity on supported GPUs. PROF_SM_ACTIVE is not exposed on this card.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 0,
+        "y": 7
+      },
+      "id": 7,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-gpu-stack"
+          },
+          "editorMode": "code",
+          "expr": "DCGM_FI_DEV_GPU_UTIL_RATIO{gpu=~\"$gpu\"}",
+          "legendFormat": "{{modelName}} gpu{{gpu}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-gpu-stack"
+          },
+          "editorMode": "code",
+          "expr": "DCGM_FI_PROF_SM_ACTIVE{gpu=~\"$gpu\"}",
+          "legendFormat": "{{modelName}} gpu{{gpu}} SM active (PROF, not exposed on this card)",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "GPU utilisation (kernel-active time)",
+      "type": "timeseries",
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-gpu-stack"
+      },
+      "description": "Framebuffer used memory is shown with allocatable memory, calculated as used plus free (capacity minus reserved). Reserved memory is outside the allocatable total.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*allocatable \\(capacity minus reserved\\)$"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    8,
+                    4
+                  ],
+                  "fill": "dash"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 8,
+        "y": 7
+      },
+      "id": 8,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-gpu-stack"
+          },
+          "editorMode": "code",
+          "expr": "DCGM_FI_DEV_FB_USED_BYTES{gpu=~\"$gpu\"}",
+          "legendFormat": "{{modelName}} gpu{{gpu}} used",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-gpu-stack"
+          },
+          "editorMode": "code",
+          "expr": "(DCGM_FI_DEV_FB_USED_BYTES{gpu=~\"$gpu\"}) + (DCGM_FI_DEV_FB_FREE_BYTES{gpu=~\"$gpu\"})",
+          "legendFormat": "{{modelName}} gpu{{gpu}} allocatable (capacity minus reserved)",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "GPU memory",
+      "type": "timeseries",
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-gpu-stack"
+      },
+      "description": "The Day 3 model-loaded/no-inference phase averaged 3.79 W from BOARD_POWER_WATTS and 5.83 W from the one-minute energy-counter rate, a 53.7% difference relative to the gauge. Since this exceeds 15%, the energy-derived rate is query A and the primary series; BOARD_POWER_WATTS is query B for comparison. Loaded phases C and D differed by 9.7% and 11.5%. The one-minute rate is smoothed and estimates average power.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "min": 0,
+          "softMax": 60
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 16,
+        "y": 7
+      },
+      "id": 9,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-gpu-stack"
+          },
+          "editorMode": "code",
+          "expr": "rate(DCGM_FI_DEV_GPU_ENERGY_JOULES_TOTAL{gpu=~\"$gpu\"}[1m])",
+          "legendFormat": "{{modelName}} gpu{{gpu}} derived from energy counter (1m)",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-gpu-stack"
+          },
+          "editorMode": "code",
+          "expr": "DCGM_FI_DEV_BOARD_POWER_WATTS{gpu=~\"$gpu\"}",
+          "legendFormat": "{{modelName}} gpu{{gpu}} board power gauge",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Power",
+      "type": "timeseries",
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "collapsed": false,
+      "description": "Additional temperature, clock-frequency, and memory-activity context.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 16
+      },
+      "id": 10,
+      "panels": [],
+      "title": "Context",
+      "type": "row",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-gpu-stack"
+      }
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-gpu-stack"
+      },
+      "description": "DCGM_FI_DEV_GPU_TEMP_CELSIUS reports the device temperature in Celsius; it is not a hotspot or per-component temperature metric.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 17
+      },
+      "id": 11,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-gpu-stack"
+          },
+          "editorMode": "code",
+          "expr": "DCGM_FI_DEV_GPU_TEMP_CELSIUS{gpu=~\"$gpu\"}",
+          "legendFormat": "{{modelName}} gpu{{gpu}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "GPU temperature",
+      "type": "timeseries",
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-gpu-stack"
+      },
+      "description": "SM and memory clock frequencies reported by DCGM in hertz. These are clock rates, not utilization measurements.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "hertz",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 17
+      },
+      "id": 12,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-gpu-stack"
+          },
+          "editorMode": "code",
+          "expr": "DCGM_FI_DEV_SM_CLOCK_HERTZ{gpu=~\"$gpu\"}",
+          "legendFormat": "{{modelName}} gpu{{gpu}} SM clock",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-gpu-stack"
+          },
+          "editorMode": "code",
+          "expr": "DCGM_FI_DEV_MEMORY_CLOCK_HERTZ{gpu=~\"$gpu\"}",
+          "legendFormat": "{{modelName}} gpu{{gpu}} memory clock",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "GPU clocks",
+      "type": "timeseries",
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-gpu-stack"
+      },
+      "description": "DCGM_FI_DEV_MEMORY_UTIL_RATIO is a memory-activity ratio. It is not a framebuffer byte count and should be read separately from the GPU memory panel.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 17
+      },
+      "id": 13,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-gpu-stack"
+          },
+          "editorMode": "code",
+          "expr": "DCGM_FI_DEV_MEMORY_UTIL_RATIO{gpu=~\"$gpu\"}",
+          "legendFormat": "{{modelName}} gpu{{gpu}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Memory utilisation (DCGM_FI_DEV_MEMORY_UTIL_RATIO)",
+      "type": "timeseries",
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
     }
-  ]
+  ],
+  "refresh": "5s",
+  "schemaVersion": 38,
+  "tags": [
+    "gpu",
+    "dcgm"
+  ],
+  "templating": {
+    "list": [
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-gpu-stack"
+        },
+        "definition": "label_values(DCGM_FI_DEV_GPU_UTIL_RATIO, gpu)",
+        "includeAll": true,
+        "multi": true,
+        "name": "gpu",
+        "options": [],
+        "query": {
+          "query": "label_values(DCGM_FI_DEV_GPU_UTIL_RATIO, gpu)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "title": "GPU Overview (DCGM)",
+  "uid": "gpu-overview"
 }
