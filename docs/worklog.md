@@ -33,3 +33,9 @@ Record setup decisions, configuration changes, workload runs, and observations. 
 - Observation: The stopped phase E includes a short transition: GPU utilization remained at 1.0 through E+25 seconds and was zero by E+30 seconds. The recorded samples do not establish the cause, so phase E is described as a transition rather than steady idle.
 - Pending: Optional cachehold phase F was not included in the A–E run. The collector comparison still needs GitHub API access; dashboard validation, alert tests, nvtop comparison, and clean-clone verification also remain open.
 - Next: Complete the collector comparison where GitHub API access is available, then continue the remaining validation items.
+
+### 2026-12-19 (Asia/Manila) — Day 4 dashboard
+
+- Done: Replaced the prior dashboard with the provisioned GPU Overview panels and `gpu` selector; added the `gpu-observability` provider and static validator. Compared the Day 3 loaded-phase power averages and made the energy-derived series primary because phase B differed from the board gauge by more than 15%. Updated Section 5 and the datacenter comparison in Section 7 of `REPORT.md`. `python3 scripts/validate-dashboard.py` passed and `python3 -m json.tool grafana/dashboards/gpu-overview.json` parsed successfully.
+- Blocked: This environment cannot inspect the host GPU, Podman, Prometheus, or Grafana. Dashboard rendering, returned data, schema migration on Grafana 13.3.2, and idle/under-load screenshots remain unverified.
+- Next: On the host, apply the provisioning change, open the dashboard, verify panels and datasource, then capture idle and under-load screenshots with no UUID visible.

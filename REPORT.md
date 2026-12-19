@@ -89,9 +89,30 @@ The Grafana admin password is supplied through `.env`; `.env.example` is a templ
 
 ## 5. Dashboard
 
-A provisioned dashboard definition exists at [grafana/dashboards/gpu-overview.json](grafana/dashboards/gpu-overview.json), with its file provider in [grafana/provisioning/dashboards/gpu.yml](grafana/provisioning/dashboards/gpu.yml). It currently defines panels for temperature, GPU and memory utilization, power, framebuffer memory, clock frequencies, energy, encoder/decoder utilization, and PCIe replay. The datasource is provisioned with a fixed UID.
+The provisioned [GPU Overview dashboard](grafana/dashboards/gpu-overview.json) is a per-device view selected by the `gpu` multi-select variable. The four stat panels show current GPU utilisation, framebuffer used / allocatable memory, one-minute energy-derived power, and GPU temperature. Three required time series show kernel-active-time utilization, memory used versus allocatable memory, and power; the Context row adds temperature, SM and memory clocks, and DCGM memory activity. The views make activity, memory pressure, power, thermal state, and clock changes visible together during a workload.
 
-The Day 4 completion checks are still pending: the current dashboard JSON does not define the planned GPU selector variable, and no under-load dashboard screenshot or fresh-start dashboard verification is recorded. The existing [Grafana Explore screenshot](evidence/screenshots/grafana-explore.png) documents a query result, not dashboard validation.
+| Panel | Query | Why it matters | Limitation on this card |
+| --- | --- | --- | --- |
+| GPU utilisation (stat) | `DCGM_FI_DEV_GPU_UTIL_RATIO{gpu=~"$gpu"}` | Quick view of recent device activity. | Coarse kernel-active-time proxy; does not count active SMs. |
+| Memory used / allocatable (stat) | `DCGM_FI_DEV_FB_USED_BYTES / (DCGM_FI_DEV_FB_USED_BYTES + DCGM_FI_DEV_FB_FREE_BYTES)` | Shows how much currently allocatable framebuffer memory is used. | Reserved framebuffer memory is excluded from the denominator. |
+| Power (stat) | `rate(DCGM_FI_DEV_GPU_ENERGY_JOULES_TOTAL{gpu=~"$gpu"}[1m])` | One-minute energy-derived watts give a smoothed power estimate. | It can differ from the instantaneous board-power gauge; this is not an independent power sensor. |
+| Temperature (stat) | `DCGM_FI_DEV_GPU_TEMP_CELSIUS{gpu=~"$gpu"}` | Quick view of recent device temperature. | The card exposes this device temperature metric, not hotspot or per-component temperatures. |
+| GPU utilisation (kernel-active time) | A: `DCGM_FI_DEV_GPU_UTIL_RATIO`; B: `DCGM_FI_PROF_SM_ACTIVE` | Compares the available proxy with the direct SM activity metric where supported. | `GPU_UTIL_RATIO` only indicates that a kernel was running during the sample window. `PROF_SM_ACTIVE` is not exposed on this card. |
+| GPU memory | A: `DCGM_FI_DEV_FB_USED_BYTES`; B: `DCGM_FI_DEV_FB_USED_BYTES + DCGM_FI_DEV_FB_FREE_BYTES` | Tracks used framebuffer memory alongside allocatable memory (capacity minus reserved). | The allocatable line excludes reserved memory and does not represent total physical capacity. |
+| Power | A: `rate(DCGM_FI_DEV_GPU_ENERGY_JOULES_TOTAL[1m])`; B: `DCGM_FI_DEV_BOARD_POWER_WATTS` | Compares the smoothed energy-derived estimate with board-power samples. | On Day 3, loaded phase B averaged 5.83 W derived versus 3.79 W from the board gauge (53.7% above the gauge); phases C and D differed by 9.7% and 11.5%. The energy-derived series is primary because phase B exceeded the 15% rule. |
+| GPU temperature | `DCGM_FI_DEV_GPU_TEMP_CELSIUS` | Shows temperature changes through workload phases. | Only the exposed device temperature is available on this card. |
+| GPU clocks | `DCGM_FI_DEV_SM_CLOCK_HERTZ`; `DCGM_FI_DEV_MEMORY_CLOCK_HERTZ` | Provides operating-clock context for activity and power changes. | Clock rates do not directly indicate utilization or throttling. |
+| Memory utilisation (DCGM_FI_DEV_MEMORY_UTIL_RATIO) | `DCGM_FI_DEV_MEMORY_UTIL_RATIO` | Adds a memory-activity ratio beside the framebuffer byte count. | It is not a memory-capacity or allocated-byte measurement. |
+
+`grafana/provisioning/dashboards/dashboards.yml` declares the `gpu-observability` file provider in the “GPU Observability” folder and loads files from `/etc/grafana/dashboards`, the path mounted read-only by `compose.yaml`. The datasource provisioning file remains unchanged and fixes the Prometheus datasource UID to `prometheus-gpu-stack`. Every panel query and the GPU variable reference that UID, so a clean clone connects the dashboard to the provisioned datasource instead of depending on an automatically assigned UID. The provider checks for file updates every 30 seconds and allows UI updates.
+
+To update the dashboard, edit it in Grafana, export the dashboard JSON, replace `grafana/dashboards/gpu-overview.json`, and run `python3 scripts/validate-dashboard.py`. Run `python3 -m json.tool grafana/dashboards/gpu-overview.json` to check JSON formatting. The dashboard uses existing schemaVersion 38 as a legacy baseline; safe migration in the pinned Grafana 13.3.2 image is **[verify]** on the host. Live panel rendering, query results, and idle/under-load screenshots are **[verify]** on the host; they were not checked in this static-only environment. The `[align with Day 5 alert rules]` descriptions are reminders for the later threshold review; actual alignment is **[verify]** when the Day 5 rules are reviewed.
+
+**Idle screenshot placeholder:** `evidence/dashboard-idle.png`<br>
+UUID must not be visible
+
+**Under-load screenshot placeholder:** `evidence/dashboard-under-load.png`<br>
+UUID must not be visible
 
 ## 6. Alert rules
 
@@ -115,6 +136,8 @@ The file [prometheus/tests/gpu-alerts.test.yml](prometheus/tests/gpu-alerts.test
 | No mock-only XID or temperature demonstrations have been run. | The exporter reports DCP profiling unsupported. Profiling fields are skipped; the captured output also lacks XID, throttle-reason, and ECC metrics. | PROF fields, ECC, XID behavior, multi-GPU behavior, and NVLink remain unverified here. |
 
 The absence of a field in this capture should not be read as verification of its behavior on datacenter hardware.
+
+On a supported datacenter GPU, panel (a) would use `DCGM_FI_PROF_SM_ACTIVE` for direct SM activity in place of the available-card proxy. Panel (c) may show different power behaviour; compare the board-power gauge with the energy-derived series on that device before choosing the primary series.
 
 ### Metric families absent from the Day 1 capture
 
