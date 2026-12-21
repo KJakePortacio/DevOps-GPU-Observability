@@ -14,6 +14,8 @@ Record setup decisions, configuration changes, workload runs, and observations. 
 | 2026-12-17 (Asia/Manila) | Grafana datasource provisioning fixed for Grafana 13 | Added `orgId: 1`, `timeInterval`, fixed uid. Dashboard JSON updated to use `{"type": "prometheus", "uid": "prometheus-gpu-stack"}` datasource reference format required by Grafana 13. |
 | 2026-12-17 (Asia/Manila) | Stack confirmed up; GPU query verified | All three containers running. `DCGM_FI_DEV_GPU_UTIL_RATIO` returns series in both Prometheus and Grafana Explore. `hostname="dcgm-exporter"` confirmed in labels. |
 | 2026-12-18 (Asia/Manila) | Replaced and ran the Day 3 workload with the Task 1 PyTorch inference image | Added offline sentiment inference and allocator modes, host phase runner, Prometheus analyzer, and collector comparison script; redacted six pre-existing full GPU UUID values. Completed phases A–E and analyzed Prometheus data; evidence is in `evidence/day3-*`. No phase exceeded the 85 °C stop threshold. |
+| 2026-12-21 (Asia/Manila) | Drafted Day 5 alert rules, promtool scenarios, watcher, and demo guide | Used the Day 3 phase B framebuffer average for the idle threshold, kept temperature alert at 85 °C based on the recorded slowdown temperature, and aligned the dashboard memory and temperature stat thresholds. Host promtool and live alert runs were not performed. |
+| 2026-12-21 (Asia/Manila) | Drafted Day 6 scan/CI tooling and completed report and README sections | Added a Trivy archive scan wrapper, validation workflow, repository instructions, and Day 5/6 report entries. No scans or CI runs were performed; scan triage remains Stage 2. |
 
 ### 2026-12-16 (Asia/Manila)
 
@@ -36,6 +38,18 @@ Record setup decisions, configuration changes, workload runs, and observations. 
 
 ### 2026-12-19 (Asia/Manila) — Day 4 dashboard
 
-- Done: Replaced the prior dashboard with the provisioned GPU Overview panels and `gpu` selector; added the `gpu-observability` provider and static validator. Compared the Day 3 loaded-phase power averages and made the energy-derived series primary because phase B differed from the board gauge by more than 15%. Updated Section 5 and the datacenter comparison in Section 7 of `REPORT.md`. `python3 scripts/validate-dashboard.py` passed and `python3 -m json.tool grafana/dashboards/gpu-overview.json` parsed successfully.
-- Blocked: This environment cannot inspect the host GPU, Podman, Prometheus, or Grafana. Dashboard rendering, returned data, schema migration on Grafana 13.3.2, and idle/under-load screenshots remain unverified.
-- Next: On the host, apply the provisioning change, open the dashboard, verify panels and datasource, then capture idle and under-load screenshots with no UUID visible.
+- Done: Replaced the prior dashboard with the provisioned GPU Overview panels and `gpu` selector; added the `gpu-observability` provider and static validator. Compared the Day 3 loaded-phase power averages and made the energy-derived series primary because phase B differed from the board gauge by more than 15%. Updated Section 5 and the datacenter comparison in Section 7 of `REPORT.md`. The dashboard idle and under-load screenshots are now present in `evidence/screenshots/` and were visually reviewed without a visible UUID.
+- Blocked: A fresh clone has not verified provisioning and query behavior independently. The pinned-image promtool and current static dashboard checks are still to be run for Day 5/6 changes.
+- Next: Run the static checks, then continue with alert tests and host demos.
+
+### 2026-12-21 (Asia/Manila) — Day 5 alerts
+
+- Done: Replaced the initial three rules with five documented rules; added synthetic positive, boundary, false-positive, short-spike, and restart scenarios; added the 5-second alert watcher and live-demo steps. Used the measured Day 3 phase B framebuffer average for the idle threshold. Aligned the memory and temperature stat thresholds and named those alerts in the panel descriptions.
+- Blocked: Promtool tests and live alert demos need the host Prometheus/GPU stack and were not run here. Memory peak and live evidence remain TBD (measured).
+- Next: Run scripts/promtool.sh on the host, then follow docs/alert-demos.md and record only observed outputs.
+
+### 2026-12-21 (Asia/Manila) — Day 6 scans and report
+
+- Done: Read the Task 1 scan script and workflow in /home/kjake/Documents/Code/DevOps/layer-demo/tf-demo; added this repo's pinned-image Trivy wrapper and GitHub validation workflow; updated README, report sections 4–7 and 9, and the screenshot/scan notes. Dashboard JSON/validator, Bash syntax/ShellCheck, YAML parsing, and Python source checks passed; yamllint is not installed.
+- Blocked: No image scans, clean-clone check, or GitHub Actions run were available in this environment. The Stage 2 scan table and triage remain unfilled. Trivy tag availability and action SHA pins are [verify].
+- Next: Run the host commands in order from the final handoff, update scans/TRIAGE.md from generated JSON, and record CI/clean-clone output only after those runs.

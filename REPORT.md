@@ -1,6 +1,6 @@
 # GPU Observability Report
 
-**Status:** Progress report as of 2026-12-18 (Asia/Manila). Day 3 workload phases A–E were completed and measured. Remaining work is marked pending; no alert results are inferred.
+**Status:** Progress report as of 2026-12-21 (Asia/Manila). Day 3 workload phases A–E were completed and measured, and Day 4 dashboard screenshots are present. Alert tests, live demos, scans, and clean-clone checks remain unverified.
 
 ## 1. Environment
 
@@ -25,7 +25,7 @@ The CDI device list includes `nvidia.com/gpu=all`. On 2026-12-16, a CUDA base co
 
 **DCGM** is NVIDIA's host-level GPU management and telemetry framework. It supports monitoring, health checks, diagnostics, configuration, accounting, APIs, and command-line tools. In this stack, DCGM runs inside DCGM Exporter; the Day 1 log records successful DCGM and NVML initialization. See NVIDIA's [DCGM overview](https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/).
 
-**DCGM Exporter** selects DCGM fields, exposes them in Prometheus text format at `/metrics`, and lets Prometheus scrape those samples. This project scrapes `127.0.0.1:9400` through the exporter and stores history in Prometheus for Grafana dashboards and alert rules. The running image is `nvcr.io/nvidia/k8s/dcgm-exporter:4.8.0-4.10.0-distroless`; the Day 1 capture contains 15 metric families listed in [evidence/day1-metric-inventory.md](evidence/day1-metric-inventory.md). See NVIDIA's [DCGM Exporter reference](https://docs.nvidia.com/datacenter/dcgm/latest/reference/command-line-reference/dcgm-exporter.html).
+**DCGM Exporter** selects DCGM fields, exposes them in Prometheus text format at `/metrics`, and lets Prometheus scrape those samples. Prometheus scrapes `dcgm-exporter:9400` over the compose network; the host diagnostic port is bound to `127.0.0.1:9400`. Prometheus stores history for Grafana dashboards and alert rules. The running image is `nvcr.io/nvidia/k8s/dcgm-exporter:4.8.0-4.10.0-distroless`; the Day 1 capture contains 15 metric families listed in [evidence/day1-metric-inventory.md](evidence/day1-metric-inventory.md). See NVIDIA's [DCGM Exporter reference](https://docs.nvidia.com/datacenter/dcgm/latest/reference/command-line-reference/dcgm-exporter.html).
 
 **nvtop** is a local, interactive GPU process monitor, useful for checking current utilization, memory, temperature, power, and processes while a workload runs. It is useful for immediate host-side inspection; it does not provide this stack's retained history or alerting. See the [nvtop project](https://github.com/Syllo/nvtop). Installation and a live comparison with Prometheus remain pending.
 
@@ -73,80 +73,72 @@ Loading the model raised average framebuffer use from 7.7 MiB to 351.4 MiB while
 
 ## 4. Stack architecture and pinned versions
 
-The stack is defined in [compose.yaml](compose.yaml). Prometheus scrapes `dcgm-exporter:9400` over the shared `observability` network at a 5-second interval. Grafana reads Prometheus at `http://prometheus:9090`. Prometheus and Grafana use named data volumes; configuration and dashboard bind mounts use SELinux `:Z` relabeling. Published service ports bind to `127.0.0.1`.
+The stack is defined in [compose.yaml](compose.yaml). Prometheus scrapes dcgm-exporter:9400 over the shared observability network at 5-second intervals. Grafana reads Prometheus at http://prometheus:9090. Prometheus and Grafana use named data volumes; config and dashboard bind mounts use SELinux :Z relabeling. Published service ports bind to 127.0.0.1.
 
 | Component | Image tag | Digest |
 | --- | --- | --- |
-| DCGM Exporter | `4.8.0-4.10.0-distroless` | `sha256:6cb85cec88759cd5c71565db2dc9b77588ab3a43981bdc87ac5258589bdee1ed` |
-| Prometheus | `v3.13.5` | `sha256:aafa9d694e6a883c02db516d9f6e5b84e14195f49a2a6456a4cca815edda72b9` |
-| Grafana | `13.3.2` | `sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101` |
+| DCGM Exporter | 4.8.0-4.10.0-distroless | sha256:6cb85cec88759cd5c71565db2dc9b77588ab3a43981bdc87ac5258589bdee1ed |
+| Prometheus | v3.13.5 | sha256:aafa9d694e6a883c02db516d9f6e5b84e14195f49a2a6456a4cca815edda72b9 |
+| Grafana | 13.3.2 | sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101 |
 
-Tags and digests were recorded on 2026-12-17 in [VERSIONS.md](VERSIONS.md). The recorded rationale is to use the current Prometheus 3.13 LTS patch, select a supported Grafana patch old enough to meet the 14-day rule, and pin the resolved image digests. The DCGM Exporter tag had been re-pushed upstream; the digest was updated to the value resolved on 2026-12-17.
+Tags and digests were recorded on 2026-12-17 in [VERSIONS.md](VERSIONS.md). The documented rationale is the Prometheus 3.13 LTS patch, a supported Grafana patch that met the 14-day age rule at pin time, and resolved image digests. The DCGM Exporter tag had been re-pushed upstream; its digest was updated on 2026-12-17.
 
-The exporter receives the CDI GPU device. Its `SYS_ADMIN` capability is documented in the compose file as needed by DCGM to open perf-event file descriptors for hardware-counter collection. `label=disable` is documented there as allowing access to NVIDIA driver device files that SELinux otherwise confines. These are container-scoped settings; their necessity should be revisited if the collection requirements change.
+The exporter receives the CDI device nvidia.com/gpu=all, which passes the host GPU device nodes into the container without making it privileged. The compose comment says SYS_ADMIN is needed by DCGM to open perf-event file descriptors for hardware-counter collection. The exporter uses label=disable so SELinux does not block access to NVIDIA driver device files. Removing SYS_ADMIN has not been tested [verify]. The Grafana admin password comes from ignored .env; .env.example is only a template.
 
-The Grafana admin password is supplied through `.env`; `.env.example` is a template and `.env` is ignored by Git. Prometheus configuration validation with `promtool check config` is recorded in [docs/worklog.md](docs/worklog.md). The worklog also records that all three services were running, the exporter target was UP, and the corrected `DCGM_FI_DEV_GPU_UTIL_RATIO` query returned a series in Prometheus and Grafana Explore.
+No scan reports exist yet, so the scan baseline is Stage 2. scripts/scan.sh reads the exact tag@digest references from compose.yaml, saves temporary archives, and writes JSON plus scans/SUMMARY.md when run on the host. Trivy 0.69.3 is the Task 1 version; availability of the matching container tag is [verify].
+
+| Image | HIGH | CRITICAL | Review |
+| --- | ---: | ---: | --- |
+| DCGM Exporter | TBD (scan) | TBD (scan) | Stage 2: inspect JSON and triage upgrade options. |
+| Prometheus | TBD (scan) | TBD (scan) | Stage 2: inspect JSON and triage upgrade options. |
+| Grafana | TBD (scan) | TBD (scan) | Stage 2: inspect JSON and triage upgrade options. |
+
+The CI workflow uses actions/checkout@v6, matching the Task 1 workflow. Network access was unavailable to verify a full action commit SHA; replacing the major tag with a reviewed SHA is [verify].
 
 ## 5. Dashboard
 
-The provisioned [GPU Overview dashboard](grafana/dashboards/gpu-overview.json) is a per-device view selected by the `gpu` multi-select variable. The four stat panels show current GPU utilization, framebuffer used / allocatable memory, one-minute energy-derived power, and GPU temperature. The required time series show `DCGM_FI_DEV_GPU_UTIL_RATIO` (a kernel-active-time proxy), framebuffer use in MiB plus percent of allocatable memory, and power; the Context row adds temperature, SM and memory clocks, and DCGM memory activity. The panels make activity, memory pressure, power, thermal state, and clock changes visible together during a workload.
+The provisioned [GPU Overview dashboard](grafana/dashboards/gpu-overview.json) is a per-device view selected by the gpu multi-select variable. The four stat panels show current GPU utilization, framebuffer used / allocatable memory, one-minute energy-derived power, and GPU temperature. The time series add GPU utilization, used memory in MiB plus percent of allocatable memory, board power beside the energy-derived estimate, temperature, SM and memory clocks, and memory activity.
 
 | Panel | Query | Why it matters | Limitation on this card |
 | --- | --- | --- | --- |
-| GPU utilisation (stat) | `DCGM_FI_DEV_GPU_UTIL_RATIO{gpu=~"$gpu"}` | Quick view of recent device activity. | Coarse kernel-active-time proxy; does not count active SMs. |
-| Memory used / allocatable (stat) | `DCGM_FI_DEV_FB_USED_BYTES / (DCGM_FI_DEV_FB_USED_BYTES + DCGM_FI_DEV_FB_FREE_BYTES)` | Shows how much currently allocatable framebuffer memory is used. | Reserved framebuffer memory is excluded from the denominator. |
-| Power (stat) | `rate(DCGM_FI_DEV_GPU_ENERGY_JOULES_TOTAL{gpu=~"$gpu"}[1m])` | One-minute energy-derived watts give a smoothed power estimate. | It can differ from the instantaneous board-power gauge; this is not an independent power sensor. |
-| Temperature (stat) | `DCGM_FI_DEV_GPU_TEMP_CELSIUS{gpu=~"$gpu"}` | Quick view of recent device temperature. | The card exposes this device temperature metric, not hotspot or per-component temperatures. |
-| GPU utilization (`DCGM_FI_DEV_GPU_UTIL_RATIO`) | `DCGM_FI_DEV_GPU_UTIL_RATIO{gpu=~"$gpu"}` | Shows device kernel-active time as the available proxy for SM utilization on this card. | It does not measure active SMs; `DCGM_FI_PROF_SM_ACTIVE` is not exposed on this card. |
-| GPU memory | A: `DCGM_FI_DEV_FB_USED_BYTES / 1048576`; B: `100 * FB_USED / (FB_USED + FB_FREE)` | Shows used memory in MiB and the percentage of allocatable memory in use. | The percentage excludes reserved memory from its denominator. |
-| Power | A: `rate(DCGM_FI_DEV_GPU_ENERGY_JOULES_TOTAL[1m])`; B: `DCGM_FI_DEV_BOARD_POWER_WATTS` | Compares the smoothed energy-derived estimate with board-power samples. | On Day 3, loaded phase B averaged 5.83 W derived versus 3.79 W from the board gauge (53.7% above the gauge); phases C and D differed by 9.7% and 11.5%. The energy-derived series is primary because phase B exceeded the 15% rule. |
-| GPU temperature | `DCGM_FI_DEV_GPU_TEMP_CELSIUS` | Shows temperature changes through workload phases. | Only the exposed device temperature is available on this card. |
-| GPU clocks | `DCGM_FI_DEV_SM_CLOCK_HERTZ`; `DCGM_FI_DEV_MEMORY_CLOCK_HERTZ` | Provides operating-clock context for activity and power changes. | Clock rates do not directly indicate utilization or throttling. |
-| Memory utilisation (DCGM_FI_DEV_MEMORY_UTIL_RATIO) | `DCGM_FI_DEV_MEMORY_UTIL_RATIO` | Adds a memory-activity ratio beside the framebuffer byte count. | It is not a memory-capacity or allocated-byte measurement. |
+| GPU utilization (stat) | DCGM_FI_DEV_GPU_UTIL_RATIO | Quick view of recent device activity. | Coarse kernel-active-time proxy; it does not count active SMs. |
+| Memory used / allocatable (stat) | FB_USED_BYTES / (FB_USED_BYTES + FB_FREE_BYTES) | Shows the share of currently allocatable framebuffer memory. | Reserved framebuffer memory is excluded from the denominator. |
+| Power (stat) | rate(DCGM_FI_DEV_GPU_ENERGY_JOULES_TOTAL[1m]) | One-minute energy-derived watts give a smoothed power estimate. | It can differ from the instantaneous board-power gauge. |
+| Temperature (stat) | DCGM_FI_DEV_GPU_TEMP_CELSIUS | Quick view of recent device temperature. | The card exposes device temperature, not hotspot or component temperatures. |
+| GPU utilization time series | DCGM_FI_DEV_GPU_UTIL_RATIO | Shows device kernel-active time as the available proxy for SM utilization on this card. | It does not measure active SMs; PROF SM activity is not exposed. |
+| GPU memory time series | Used bytes / 1048576 and 100 × used / (used + free) | Shows used memory in MiB and percent of allocatable memory in use. | Reserved memory is excluded from the percentage denominator. |
+| Power time series | Energy counter rate and DCGM_FI_DEV_BOARD_POWER_WATTS | Compares smoothed energy-derived watts with board-power samples. | In loaded phase B the averages were 5.83 W derived and 3.79 W from the board gauge, a 53.7% difference; the energy-derived estimate is primary. |
+| GPU temperature time series | DCGM_FI_DEV_GPU_TEMP_CELSIUS | Shows temperature changes during workload phases. | Only device temperature is exposed on this card. |
+| GPU clocks | DCGM_FI_DEV_SM_CLOCK_HERTZ and DCGM_FI_DEV_MEMORY_CLOCK_HERTZ | Provides clock context for activity and power changes. | Clock rates alone do not prove a throttle condition. |
+| Memory utilization | DCGM_FI_DEV_MEMORY_UTIL_RATIO | Adds a memory-activity ratio beside allocated framebuffer bytes. | It is not a capacity or allocated-byte measurement. |
 
-`grafana/provisioning/dashboards/dashboards.yml` declares the `gpu-observability` file provider in the “GPU Observability” folder and loads files from `/etc/grafana/dashboards`, the path mounted read-only by `compose.yaml`. The datasource provisioning file remains unchanged and fixes the Prometheus datasource UID to `prometheus-gpu-stack`. Every panel query and the GPU variable reference that UID, so a clean clone connects the dashboard to the provisioned datasource instead of depending on an automatically assigned UID. The provider checks for file updates every 30 seconds and allows UI updates.
+The memory stat thresholds now turn yellow at 0.70 and red at 0.85, matching GPUMemoryNearFull. The temperature stat red threshold is 85 °C, matching GPUHighTemperature. The panel descriptions name their corresponding alerts. The dashboard JSON and static validator can be checked without a GPU; live rule execution remains unverified.
 
-To update the dashboard, edit it in Grafana, export the dashboard JSON, replace `grafana/dashboards/gpu-overview.json`, and run `python3 scripts/validate-dashboard.py`. Run `python3 -m json.tool grafana/dashboards/gpu-overview.json` to check JSON formatting. The dashboard uses schemaVersion 38; live migration and provisioning will be verified against the pinned Grafana 13.3.2 image. Live panel rendering, query results, and idle/under-load screenshots are pending. The `[align with Day 5 alert rules]` descriptions are reminders for the later threshold review; actual alignment is pending that review.
-
-**Idle screenshot placeholder:** `evidence/dashboard-idle.png`<br>
-UUID must not be visible
-
-**Under-load screenshot placeholder:** `evidence/dashboard-under-load.png`<br>
-UUID must not be visible
+Dashboard provisioning is documented in [grafana/provisioning/dashboards/dashboards.yml](grafana/provisioning/dashboards/dashboards.yml); the datasource UID is prometheus-gpu-stack. The dashboard JSON uses schemaVersion 38. The idle and under-load captures are available at [evidence/screenshots/dashboard-idle.png](evidence/screenshots/dashboard-idle.png) and [evidence/screenshots/dashboard-under-load.png](evidence/screenshots/dashboard-under-load.png); both were visually reviewed and show no GPU UUID.
 
 ## 6. Alert rules
 
-Three rules currently exist in [prometheus/rules/gpu-alerts.yml](prometheus/rules/gpu-alerts.yml):
+The five rules are in [prometheus/rules/gpu-alerts.yml](prometheus/rules/gpu-alerts.yml). [prometheus/tests/gpu-alerts.test.yml](prometheus/tests/gpu-alerts.test.yml) contains named scenarios in comments, one would-have-paged case for each rule, strict-threshold boundaries, and the requested false-positive and restart cases. The tests are written but have not been run through promtool in this environment.
 
-| Rule | Current condition | Status |
-| --- | --- | --- |
-| `GpuHighTemperature` | Temperature above 85 °C for 2 minutes | Configured; threshold rationale and test pending. |
-| `GpuHighUtilization` | GPU utilization ratio above 0.95 for 5 minutes | Configured; workload validation and test pending. |
-| `GpuFramebufferNearFull` | Free framebuffer / total capacity below 0.05 for 2 minutes | Configured; test and threshold review pending. |
+| Alert | Expression | What it catches | What it misses | Example false positive | Would-have-paged scenario (test name) | Live demo evidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| GPUMemoryNearFull | used / (used + free) > 0.85 for 2m | Sustained high use of allocatable VRAM. | Slow growth that remains below 85%. | A framework pre-allocates 90% of VRAM. | memory_would_have_paged | TBD (host run) |
+| GPUAllocatedButIdle | used > 184256024.3809524 bytes and avg_over_time(util[15m]) < 0.05 for 1m | Memory remains allocated while the 15-minute activity average stays low. | Idle work below the memory threshold or pauses shorter than the window. | A loaded inference server waits for traffic. | idle_would_have_paged | TBD (host run) |
+| GPUHighTemperature | GPU temperature > 85 °C for 5m | Sustained high device temperature. | Brief spikes and hotspot temperatures unavailable from this metric. | A transient spike that lasts less than 5m. | temperature_would_have_paged | Not demonstrable live on this card |
+| DCGMExporterDown | up for job dcgm-exporter is 0 or its GPU utilization metric is absent for 1m | A failed exporter scrape or missing GPU telemetry. | Incorrect samples while the exporter remains reachable. | A planned restart lasting at least 1m. | exporter_down_would_have_paged | TBD (host run) |
+| GPUXidError | DCGM_FI_DEV_XID_ERRORS != 0 | A nonzero XID field, if the exporter exposes it. | This card's capture does not expose XID; other silent faults may not create a sample. | A benign XID or a nonzero counter that persists. | xid_would_have_paged | Not demonstrable live on this card |
 
-The framebuffer rule uses total capacity as its denominator. Because capacity includes reserved memory, this is not identical to the plan's candidate expression based on used / (used + free); review the intended headroom calculation before treating the rule as final. The temperature threshold also needs to be checked against this GPU's slowdown temperature.
+The idle threshold T is half of Day 3 phase B's average 351.440476 MiB: 175.720238 MiB, or 184256024.38 bytes. Day 3 phase C used 412.0 MiB on average and phase D used 1734.4 MiB; the 0.85 allocatable-memory threshold leaves room for framework and CUDA context use on this 6 GB card, while the requested 0.95 level is not safely reachable for this demo. Day 3 phase C and D average GPU utilization were 0.8509 and 0.9970; the measured phase maximum temperature was 73.0 °C. The separate temperature-threshold capture records a 97 °C slowdown threshold, so the 85 °C rule remains unchanged.
 
-The file [prometheus/tests/gpu-alerts.test.yml](prometheus/tests/gpu-alerts.test.yml) is still a placeholder. No promtool rule-test results or live alert demonstrations are recorded. Rule rationales, negative tests, and evidence of alerts firing remain to be completed.
+Live memory, idle, and exporter-down demos are documented in [docs/alert-demos.md](docs/alert-demos.md). Thermal and XID alerts are promtool-only because deliberate heating is unsafe and XID was absent from the Day 1 capture. The memory demo's peak fraction remains TBD (measured); no live alert firing is claimed.
 
 ## 7. Real GPU vs mock vs datacenter hardware
 
-| Mock stack | RTX 3050 evidence | Datacenter hardware |
+| What a mock stack could show | What the RTX 3050 laptop GPU showed | What datacenter hardware can verify |
 | --- | --- | --- |
-| A mock NVML profile has not been implemented. | The RTX 3050 is visible in a container and exposes the 15 metric families listed in Section 3 and the metric inventory. | No datacenter GPU was available for this work. |
-| No mock-only XID or temperature demonstrations have been run. | The exporter reports DCP profiling unsupported. Profiling fields are skipped; the captured output also lacks XID, throttle-reason, and ECC metrics. | PROF fields, ECC, XID behavior, multi-GPU behavior, and NVLink remain unverified here. |
+| A future mock NVML setup could feed synthetic temperature or XID values and exercise alert handling. No mock profile is implemented in this repository. | Day 1 inventory: DCGM_FI_DEV_BOARD_POWER_WATTS, DCGM_FI_DEV_DEC_UTIL_RATIO, DCGM_FI_DEV_ENC_UTIL_RATIO, DCGM_FI_DEV_FB_CAPACITY_BYTES, DCGM_FI_DEV_FB_FREE_BYTES, DCGM_FI_DEV_FB_RESERVED_BYTES, DCGM_FI_DEV_FB_USED_BYTES, DCGM_FI_DEV_GPU_ENERGY_JOULES_TOTAL, DCGM_FI_DEV_GPU_TEMP_CELSIUS, DCGM_FI_DEV_GPU_UTIL_RATIO, DCGM_FI_DEV_MEMORY_CLOCK_HERTZ, DCGM_FI_DEV_MEMORY_UTIL_RATIO, DCGM_FI_DEV_PCIE_REPLAY_TOTAL, DCGM_FI_DEV_SM_CLOCK_HERTZ, and DCGM_FI_DEV_VGPU_LICENSE_STATUS. | Hardware-specific availability and behavior of PROF activity fields, ECC, XID, throttle reasons, multi-GPU monitoring, and NVLink. |
 
-The absence of a field in this capture should not be read as verification of its behavior on datacenter hardware.
-
-On a supported datacenter GPU, panel (a) would use `DCGM_FI_PROF_SM_ACTIVE` for direct SM activity in place of the available-card proxy. Panel (c) may show different power behaviour; compare the board-power gauge with the energy-derived series on that device before choosing the primary series.
-
-### Metric families absent from the Day 1 capture
-
-This list comes only from [evidence/day1-metric-inventory.md](evidence/day1-metric-inventory.md) and its raw metrics source. The Day 1 exporter log was reviewed: it explains that DCP profiling is unsupported and logs five skipped PROF fields. It does not state a cause for the other absent families.
-
-- `DCGM_FI_PROF_*`: not exposed. The log reports DCP profiling unsupported for this GPU and skips `DCGM_FI_PROF_GR_ENGINE_UTIL_RATIO`, `DCGM_FI_PROF_TENSOR_UTIL_RATIO`, `DCGM_FI_PROF_DRAM_UTIL_RATIO`, `DCGM_FI_PROF_PCIE_TX_BYTES_PER_SECOND`, and `DCGM_FI_PROF_PCIE_RX_BYTES_PER_SECOND`.
-- XID error metrics: not present in the Day 1 inventory; cause `[verify]`.
-- Throttle-reason metrics: not present in the Day 1 inventory; cause `[verify]`.
-- ECC metrics: not present in the Day 1 inventory; cause `[verify]`.
+The exporter log reports DCP profiling unsupported and lists five skipped PROF fields. XID, throttle-reason, and ECC metrics were absent from the Day 1 inventory; the files do not establish why those fields are absent [verify]. No datacenter GPU or mock profile was tested in this project.
 
 ## 8. Obstacle log
 
@@ -166,12 +158,14 @@ Detailed dated notes are in [docs/worklog.md](docs/worklog.md). Time lost was no
 
 ## 9. Reproduce from scratch
 
-**Pending clean-clone verification.** The README currently describes these prerequisites and startup steps:
+Clean-clone reproduction has not been run [verify]. The commands below describe the intended host procedure based on the repository configuration.
 
-1. Install a working NVIDIA driver and `nvidia-container-toolkit`.
-2. Generate the NVIDIA CDI spec at `/etc/cdi/nvidia.yaml`.
-3. Clone the repository and enter its directory.
-4. Copy `.env.example` to `.env` and set a non-placeholder `GRAFANA_ADMIN_PASSWORD`.
-5. Run `podman-compose up -d`.
+Prerequisites: a supported NVIDIA driver; NVIDIA Container Toolkit installed; the NVIDIA CDI spec generated at /etc/cdi/nvidia.yaml and refreshed after driver changes; Podman with a working compose provider; and Python 3 for the local validation scripts. The host must have the NVIDIA GPU accessible through CDI. This repo's exporter service uses label=disable because the NVIDIA device files otherwise conflict with SELinux confinement; bind-mounted Prometheus and Grafana configuration uses :Z.
 
-The running stack and exporter target have been checked in the current working environment, but a fresh clone has not yet been used to verify the README procedure, dashboard provisioning, image digests, and alert tests end to end.
+1. Clone this repository and enter the gpu-observability-stack directory.
+2. Copy .env.example to .env and replace GRAFANA_ADMIN_PASSWORD with a private, non-placeholder password. Keep .env out of Git.
+3. Start the stack with podman compose up -d.
+4. Open Prometheus at http://127.0.0.1:9090, Grafana at the port selected by GRAFANA_PORT (3001 in the checked-in example), and exporter metrics at http://127.0.0.1:9400/metrics.
+5. Run scripts/promtool.sh on the host to check config, rules, and rule tests. Run python3 scripts/validate-dashboard.py and python3 -m json.tool grafana/dashboards/gpu-overview.json for static dashboard checks.
+
+The current host has previously run the stack and the dashboard screenshots are present, but this exact clean-clone procedure, current image pulls, alert tests, and scan procedure remain unverified. Do not treat the instructions as a clean-clone result.
