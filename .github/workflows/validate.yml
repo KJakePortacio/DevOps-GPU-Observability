@@ -1,0 +1,32 @@
+name: Validate GPU observability configuration
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Validate Prometheus config, rules, and tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="$(sed -n '/^  prometheus:/,/^  grafana:/s/^[[:space:]]*image:[[:space:]]*//p' compose.yaml | head -n 1)"
+          [[ "$image" =~ @sha256:[a-f0-9]{64}$ ]]
+          docker pull "$image"
+          docker run --rm -v "$PWD/prometheus:/cfg:ro" -v "$PWD/prometheus/rules:/etc/prometheus/rules:ro" --entrypoint promtool "$image" check config /cfg/prometheus.yml
+          docker run --rm -v "$PWD/prometheus:/cfg:ro" -v "$PWD/prometheus/rules:/etc/prometheus/rules:ro" --entrypoint promtool "$image" check rules /cfg/rules/gpu-alerts.yml
+          docker run --rm -v "$PWD/prometheus:/cfg:ro" -v "$PWD/prometheus/rules:/etc/prometheus/rules:ro" --entrypoint promtool "$image" test rules /cfg/tests/gpu-alerts.test.yml
+
+      - name: Validate dashboard
+        run: python3 scripts/validate-dashboard.py
+
+      - name: Render compose with a dummy Grafana password
+        shell: bash
+        run: GRAFANA_ADMIN_PASSWORD=ci-dummy-password docker compose config > /tmp/gpu-observability-compose.yaml
