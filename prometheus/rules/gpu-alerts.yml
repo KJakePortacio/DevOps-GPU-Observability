@@ -1,26 +1,63 @@
 groups:
-  - name: gpu
+  - name: gpu-health
     rules:
-      - alert: GpuHighTemperature
-        expr: DCGM_FI_DEV_GPU_TEMP_CELSIUS > 85
+      # On this 6 GB laptop card, CUDA context memory already uses a few hundred MiB.
+      # A 0.95 threshold is not safely reachable in a short allocation demo.
+      - alert: GPUMemoryNearFull
+        expr: >-
+          DCGM_FI_DEV_FB_USED_BYTES /
+          (DCGM_FI_DEV_FB_USED_BYTES + DCGM_FI_DEV_FB_FREE_BYTES) > 0.85
         for: 2m
         labels:
           severity: warning
         annotations:
-          summary: "GPU temperature above 85°C ({{ $value }}°C)"
+          summary: 'GPU {{ $labels.gpu }} allocatable framebuffer use is high'
+          description: 'GPU {{ $labels.gpu }} is using {{ printf "%.2f" $value }} of allocatable framebuffer memory (threshold 0.85).'
 
-      - alert: GpuHighUtilization
-        expr: DCGM_FI_DEV_GPU_UTIL_RATIO > 0.95
+      # Day 3 phase B averaged 351.440476 MiB with the model loaded and no inference.
+      # T is half that value: 175.720238 MiB * 1048576 = 184256024.3809524 bytes.
+      - alert: GPUAllocatedButIdle
+        expr: >-
+          (DCGM_FI_DEV_FB_USED_BYTES > 184256024.3809524)
+          and
+          (avg_over_time(DCGM_FI_DEV_GPU_UTIL_RATIO[15m]) < 0.05)
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'GPU {{ $labels.gpu }} holds framebuffer memory while idle'
+          description: 'GPU {{ $labels.gpu }} retains {{ printf "%.0f" $value }} framebuffer bytes while 15m average utilization is below 0.05.'
+
+      - alert: GPUHighTemperature
+        expr: DCGM_FI_DEV_GPU_TEMP_CELSIUS > 85
         for: 5m
         labels:
           severity: warning
         annotations:
-          summary: "GPU utilization above 95% for 5m ({{ $value | humanizePercentage }})"
+          summary: 'GPU {{ $labels.gpu }} temperature is high'
+          description: 'GPU {{ $labels.gpu }} reports {{ printf "%.0f" $value }} °C, above 85 °C for 5m.'
 
-      - alert: GpuFramebufferNearFull
-        expr: DCGM_FI_DEV_FB_FREE_BYTES / DCGM_FI_DEV_FB_CAPACITY_BYTES < 0.05
-        for: 2m
+      # Collapse up to one target per job and add a safe GPU label for absent() output.
+      - alert: DCGMExporterDown
+        expr: >-
+          label_replace(
+            max by (job) (up{job="dcgm-exporter"} == 0)
+            or absent(DCGM_FI_DEV_GPU_UTIL_RATIO{job="dcgm-exporter"}),
+            "gpu", "unknown", "job", "dcgm-exporter"
+          )
+        for: 1m
         labels:
-          severity: warning
+          severity: critical
         annotations:
-          summary: "GPU framebuffer less than 5% free"
+          summary: 'DCGM exporter telemetry is unavailable for GPU {{ $labels.gpu }}'
+          description: 'GPU {{ $labels.gpu }} exporter-down signal value is {{ printf "%.0f" $value }}.'
+
+      # The RTX 3050 capture does not expose this field; verify this rule with promtool only.
+      # [verify] metric-name fallback and whether the field is a counter or last error code.
+      - alert: GPUXidError
+        expr: DCGM_FI_DEV_XID_ERRORS != 0
+        labels:
+          severity: critical
+        annotations:
+          summary: 'GPU {{ $labels.gpu }} reports an XID error'
+          description: 'GPU {{ $labels.gpu }} reports XID value {{ printf "%.0f" $value }}.'

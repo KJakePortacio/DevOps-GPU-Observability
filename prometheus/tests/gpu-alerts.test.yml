@@ -1,1 +1,229 @@
-# Placeholder only. Prometheus rule tests have not been defined.
+rule_files:
+  - ../rules/gpu-alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  # would-have-paged: sustained use above the allocatable framebuffer threshold.
+  # Scenario name: memory_would_have_paged
+  - interval: 15s
+    input_series:
+      - series: 'DCGM_FI_DEV_FB_USED_BYTES{gpu="0",job="dcgm-exporter"}'
+        values: '900000000+0x20'
+      - series: 'DCGM_FI_DEV_FB_FREE_BYTES{gpu="0",job="dcgm-exporter"}'
+        values: '100000000+0x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: GPUMemoryNearFull
+        exp_alerts:
+          - exp_labels:
+              gpu: '0'
+              job: dcgm-exporter
+              severity: warning
+            exp_annotations:
+              summary: 'GPU 0 allocatable framebuffer use is high'
+              description: 'GPU 0 is using 0.90 of allocatable framebuffer memory (threshold 0.85).'
+
+  # Boundary: exactly 0.85 is not greater than the memory threshold.
+  # Scenario name: memory_threshold_boundary
+  - interval: 15s
+    input_series:
+      - series: 'DCGM_FI_DEV_FB_USED_BYTES{gpu="0",job="dcgm-exporter"}'
+        values: '850000000+0x20'
+      - series: 'DCGM_FI_DEV_FB_FREE_BYTES{gpu="0",job="dcgm-exporter"}'
+        values: '150000000+0x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: GPUMemoryNearFull
+        exp_alerts: []
+
+  # Documented false positive: frameworks that pre-allocate 90% of VRAM satisfy the rule.
+  # Scenario name: memory_framework_preallocation_false_positive
+  - interval: 15s
+    input_series:
+      - series: 'DCGM_FI_DEV_FB_USED_BYTES{gpu="0",job="dcgm-exporter"}'
+        values: '900000000+0x20'
+      - series: 'DCGM_FI_DEV_FB_FREE_BYTES{gpu="0",job="dcgm-exporter"}'
+        values: '100000000+0x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: GPUMemoryNearFull
+        exp_alerts:
+          - exp_labels:
+              gpu: '0'
+              job: dcgm-exporter
+              severity: warning
+            exp_annotations:
+              summary: 'GPU 0 allocatable framebuffer use is high'
+              description: 'GPU 0 is using 0.90 of allocatable framebuffer memory (threshold 0.85).'
+
+  # would-have-paged: memory remains allocated while the full 15m utilization window is idle.
+  # Scenario name: idle_would_have_paged
+  - interval: 15s
+    input_series:
+      - series: 'DCGM_FI_DEV_FB_USED_BYTES{gpu="0",job="dcgm-exporter"}'
+        values: '200000000+0x80'
+      - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{gpu="0",job="dcgm-exporter"}'
+        values: '0+0x80'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: GPUAllocatedButIdle
+        exp_alerts:
+          - exp_labels:
+              gpu: '0'
+              job: dcgm-exporter
+              severity: warning
+            exp_annotations:
+              summary: 'GPU 0 holds framebuffer memory while idle'
+              description: 'GPU 0 retains 200000000 framebuffer bytes while 15m average utilization is below 0.05.'
+
+  # Boundary: the memory comparison is strict, so T itself does not alert.
+  # Scenario name: idle_memory_threshold_boundary
+  - interval: 15s
+    input_series:
+      - series: 'DCGM_FI_DEV_FB_USED_BYTES{gpu="0",job="dcgm-exporter"}'
+        values: '184256024.3809524+0x80'
+      - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{gpu="0",job="dcgm-exporter"}'
+        values: '0+0x80'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: GPUAllocatedButIdle
+        exp_alerts: []
+
+  # Documented false positive: a loaded inference server waiting for traffic appears idle.
+  # Scenario name: idle_loaded_inference_waiting_false_positive
+  - interval: 15s
+    input_series:
+      - series: 'DCGM_FI_DEV_FB_USED_BYTES{gpu="0",job="dcgm-exporter"}'
+        values: '200000000+0x80'
+      - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{gpu="0",job="dcgm-exporter"}'
+        values: '0+0x80'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: GPUAllocatedButIdle
+        exp_alerts:
+          - exp_labels:
+              gpu: '0'
+              job: dcgm-exporter
+              severity: warning
+            exp_annotations:
+              summary: 'GPU 0 holds framebuffer memory while idle'
+              description: 'GPU 0 retains 200000000 framebuffer bytes while 15m average utilization is below 0.05.'
+
+  # would-have-paged: sustained temperature above the alert threshold.
+  # Scenario name: temperature_would_have_paged
+  - interval: 15s
+    input_series:
+      - series: 'DCGM_FI_DEV_GPU_TEMP_CELSIUS{gpu="0",job="dcgm-exporter"}'
+        values: '90+0x40'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: GPUHighTemperature
+        exp_alerts:
+          - exp_labels:
+              gpu: '0'
+              job: dcgm-exporter
+              severity: warning
+            exp_annotations:
+              summary: 'GPU 0 temperature is high'
+              description: 'GPU 0 reports 90 °C, above 85 °C for 5m.'
+
+  # Boundary: exactly 85 °C is below the strict greater-than condition.
+  # Scenario name: temperature_threshold_boundary
+  - interval: 15s
+    input_series:
+      - series: 'DCGM_FI_DEV_GPU_TEMP_CELSIUS{gpu="0",job="dcgm-exporter"}'
+        values: '85+0x40'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: GPUHighTemperature
+        exp_alerts: []
+
+  # A four-minute spike is shorter than the 5m pending window and must not fire.
+  # Scenario name: temperature_short_spike
+  - interval: 15s
+    input_series:
+      - series: 'DCGM_FI_DEV_GPU_TEMP_CELSIUS{gpu="0",job="dcgm-exporter"}'
+        values: '90+0x16 70+0x40'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: GPUHighTemperature
+        exp_alerts: []
+
+  # would-have-paged: a down scrape target is detected even while its metric is absent.
+  # Scenario name: exporter_down_would_have_paged
+  - interval: 15s
+    input_series:
+      - series: 'up{job="dcgm-exporter"}'
+        values: '0+0x12'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: DCGMExporterDown
+        exp_alerts:
+          - exp_labels:
+              gpu: unknown
+              job: dcgm-exporter
+              severity: critical
+            exp_annotations:
+              summary: 'DCGM exporter telemetry is unavailable for GPU unknown'
+              description: 'GPU unknown exporter-down signal value is 0.'
+
+  # A planned 45s restart is shorter than the 1m for: window and must not fire.
+  # Scenario name: exporter_planned_restart_under_one_minute
+  - interval: 15s
+    input_series:
+      - series: 'up{job="dcgm-exporter"}'
+        values: '1+0x2 0+0x2 1+0x20'
+      - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{gpu="0",job="dcgm-exporter"}'
+        values: '0+0x24'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: DCGMExporterDown
+        exp_alerts: []
+
+  # The scrape can be up while the expected GPU utilization series is missing.
+  # Scenario name: exporter_metric_missing_would_have_paged
+  - interval: 15s
+    input_series:
+      - series: 'up{job="dcgm-exporter"}'
+        values: '1+0x10'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: DCGMExporterDown
+        exp_alerts:
+          - exp_labels:
+              gpu: unknown
+              job: dcgm-exporter
+              severity: critical
+            exp_annotations:
+              summary: 'DCGM exporter telemetry is unavailable for GPU unknown'
+              description: 'GPU unknown exporter-down signal value is 1.'
+
+  # would-have-paged: synthetic nonzero XID input, since the card does not expose this field.
+  # Scenario name: xid_would_have_paged
+  - interval: 15s
+    input_series:
+      - series: 'DCGM_FI_DEV_XID_ERRORS{gpu="0",job="dcgm-exporter"}'
+        values: '7+0x10'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: GPUXidError
+        exp_alerts:
+          - exp_labels:
+              gpu: '0'
+              job: dcgm-exporter
+              severity: critical
+            exp_annotations:
+              summary: 'GPU 0 reports an XID error'
+              description: 'GPU 0 reports XID value 7.'
+
+  # Boundary: zero XID samples do not fire.
+  # Scenario name: xid_zero_boundary
+  - interval: 15s
+    input_series:
+      - series: 'DCGM_FI_DEV_XID_ERRORS{gpu="0",job="dcgm-exporter"}'
+        values: '0+0x10'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: GPUXidError
+        exp_alerts: []

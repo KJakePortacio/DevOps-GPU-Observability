@@ -85,7 +85,7 @@
         "type": "prometheus",
         "uid": "prometheus-gpu-stack"
       },
-      "description": "Framebuffer used bytes divided by used plus free bytes. Reserved memory is excluded from allocatable memory. [align with Day 5 alert rules]",
+      "description": "Allocatable framebuffer use. GPUMemoryNearFull fires above 85% for 2 minutes; this stat turns yellow at 70% and red at 85%. Reserved memory is excluded from the denominator.",
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
@@ -100,11 +100,11 @@
               },
               {
                 "color": "yellow",
-                "value": 0.8
+                "value": 0.7
               },
               {
                 "color": "red",
-                "value": 0.95
+                "value": 0.85
               }
             ]
           }
@@ -203,7 +203,7 @@
         "type": "prometheus",
         "uid": "prometheus-gpu-stack"
       },
-      "description": "Latest DCGM_FI_DEV_GPU_TEMP_CELSIUS reading from the device temperature metric. [align with Day 5 alert rules]",
+      "description": "Latest DCGM_FI_DEV_GPU_TEMP_CELSIUS reading. GPUHighTemperature fires above 85 °C for 5 minutes; the red threshold is 85 °C.",
       "fieldConfig": {
         "defaults": {
           "unit": "celsius",
