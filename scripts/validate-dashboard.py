@@ -13,7 +13,6 @@ COMPOSE_PATH = ROOT / 'compose.yaml'
 METRICS_PATH = ROOT / 'evidence/raw-metrics/day1-metrics-raw.txt'
 EXPECTED_UID = 'prometheus-gpu-stack'
 METRIC_PATTERN = re.compile(r'\bDCGM_FI_[A-Z0-9_]+\b')
-ALLOWLIST = {'DCGM_FI_PROF_SM_ACTIVE'}
 
 errors = []
 
@@ -126,8 +125,8 @@ if dashboard is not None:
             if len(filtered_metrics) < len(metric_tokens):
                 fail(f'{target_label}: each metric selector in expr must filter gpu=~"$gpu"')
             for metric in metric_tokens:
-                if metric not in raw_families and metric not in ALLOWLIST:
-                    fail(f'{target_label}: metric {metric} is absent from the Day 1 raw metrics and allowlist')
+                if metric not in raw_families:
+                    fail(f'{target_label}: metric {metric} is absent from the Day 1 raw metrics')
             legend = target.get('legendFormat', '')
             if re.search(r'\bUUID\b', expr, re.IGNORECASE):
                 fail(f'{target_label}: expr must not use the UUID label')
@@ -161,6 +160,56 @@ if dashboard is not None:
         if not isinstance(ds, dict) or ds.get('uid') != EXPECTED_UID or ds.get('type') != 'prometheus':
             fail(f'gpu variable datasource must use prometheus uid {EXPECTED_UID}')
 
+    def panel_by_id(panel_id):
+        return next((panel for panel in panels if isinstance(panel, dict) and panel.get('id') == panel_id), None)
+
+    utilization = panel_by_id(7)
+    if utilization is None or utilization.get('title') != 'GPU utilization (DCGM_FI_DEV_GPU_UTIL_RATIO)':
+        fail('panel 7 must identify DCGM_FI_DEV_GPU_UTIL_RATIO in its title')
+    elif [target.get('expr') for target in utilization.get('targets', []) if isinstance(target, dict)] != [
+        'DCGM_FI_DEV_GPU_UTIL_RATIO{gpu=~"$gpu"}'
+    ]:
+        fail('panel 7 must use only the available DCGM_FI_DEV_GPU_UTIL_RATIO series')
+
+    memory = panel_by_id(8)
+    if memory is None:
+        fail('panel 8 must show GPU memory in MiB and percent used')
+    else:
+        memory_fields = memory.get('fieldConfig', {})
+        if memory_fields.get('defaults', {}).get('unit') != 'mebibytes':
+            fail('panel 8 default unit must be mebibytes')
+        targets = {
+            target.get('refId'): target.get('expr')
+            for target in memory.get('targets', [])
+            if isinstance(target, dict)
+        }
+        if targets.get('A') != 'DCGM_FI_DEV_FB_USED_BYTES{gpu=~"$gpu"} / 1048576':
+            fail('panel 8 query A must show framebuffer used in MiB')
+        if targets.get('B') != (
+            '100 * DCGM_FI_DEV_FB_USED_BYTES{gpu=~"$gpu"} / '
+            '(DCGM_FI_DEV_FB_USED_BYTES{gpu=~"$gpu"} + DCGM_FI_DEV_FB_FREE_BYTES{gpu=~"$gpu"})'
+        ):
+            fail('panel 8 query B must show percent of allocatable framebuffer memory')
+        percent_override = next(
+            (
+                override for override in memory_fields.get('overrides', [])
+                if override.get('matcher', {}).get('id') == 'byFrameRefID'
+                and override.get('matcher', {}).get('options') == 'B'
+            ),
+            {},
+        )
+        percent_properties = {
+            prop.get('id'): prop.get('value')
+            for prop in percent_override.get('properties', [])
+        }
+        if percent_properties.get('unit') != 'percent' or percent_properties.get('max') != 100:
+            fail('panel 8 query B must use a 0-100 percent unit')
+        if percent_properties.get('custom.axisPlacement') != 'right':
+            fail('panel 8 percent series must use the right axis')
+
+    if dashboard.get('refresh') != '5s':
+        fail('dashboard refresh interval must be 5s')
+
 provider_text = read_text(PROVIDER_PATH, 'dashboard provider')
 provider_names = re.findall(r'^\s*-\s*name:\s*([^\s#]+)', provider_text, re.MULTILINE)
 if provider_names != ['gpu-observability']:
@@ -184,4 +233,4 @@ if errors:
     print(f'FAIL: {len(errors)} dashboard validation error(s)', file=sys.stderr)
     sys.exit(1)
 
-print(f'PASS: dashboard JSON parses; {len(ids)} unique panel ids; datasource uid is {EXPECTED_UID}; no UUID-like identifiers or UUID label use; grid fits 24 columns without overlap; all panels have titles, descriptions, and units; query metrics are present in Day 1 evidence or allowlisted; dashboard provider path matches compose mount.')
+print(f'PASS: dashboard JSON parses; {len(ids)} unique panel ids; datasource uid is {EXPECTED_UID}; no UUID-like identifiers or UUID label use; grid fits 24 columns without overlap; utilization, memory, and refresh requirements pass; query metrics are present in Day 1 evidence; dashboard provider path matches compose mount.')

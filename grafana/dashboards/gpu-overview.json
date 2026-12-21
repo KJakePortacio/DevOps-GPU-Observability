@@ -294,7 +294,7 @@
         "type": "prometheus",
         "uid": "prometheus-gpu-stack"
       },
-      "description": "GPU_UTIL only says a kernel was running during the sample window; it is a proxy for SM utilisation. PROF_SM_ACTIVE would measure actual SM activity on supported GPUs. PROF_SM_ACTIVE is not exposed on this card.",
+      "description": "DCGM_FI_DEV_GPU_UTIL_RATIO is a coarse kernel-active-time proxy, not a direct measurement of active SMs. DCGM_FI_PROF_SM_ACTIVE is not exposed on this card.",
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
@@ -321,20 +321,9 @@
           "legendFormat": "{{modelName}} gpu{{gpu}}",
           "range": true,
           "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus-gpu-stack"
-          },
-          "editorMode": "code",
-          "expr": "DCGM_FI_PROF_SM_ACTIVE{gpu=~\"$gpu\"}",
-          "legendFormat": "{{modelName}} gpu{{gpu}} SM active (PROF, not exposed on this card)",
-          "range": true,
-          "refId": "B"
         }
       ],
-      "title": "GPU utilisation (kernel-active time)",
+      "title": "GPU utilization (DCGM_FI_DEV_GPU_UTIL_RATIO)",
       "type": "timeseries",
       "options": {
         "legend": {
@@ -354,28 +343,30 @@
         "type": "prometheus",
         "uid": "prometheus-gpu-stack"
       },
-      "description": "Framebuffer used memory is shown with allocatable memory, calculated as used plus free (capacity minus reserved). Reserved memory is outside the allocatable total.",
+      "description": "Framebuffer usage is shown as used MiB and as a percentage of allocatable memory (used plus free). Reserved memory is excluded from that percentage.",
       "fieldConfig": {
         "defaults": {
-          "unit": "bytes",
+          "unit": "mebibytes",
           "min": 0
         },
         "overrides": [
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": ".*allocatable \\(capacity minus reserved\\)$"
+              "id": "byFrameRefID",
+              "options": "B"
             },
             "properties": [
               {
-                "id": "custom.lineStyle",
-                "value": {
-                  "dash": [
-                    8,
-                    4
-                  ],
-                  "fill": "dash"
-                }
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "max",
+                "value": 100
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
               }
             ]
           }
@@ -395,7 +386,7 @@
             "uid": "prometheus-gpu-stack"
           },
           "editorMode": "code",
-          "expr": "DCGM_FI_DEV_FB_USED_BYTES{gpu=~\"$gpu\"}",
+          "expr": "DCGM_FI_DEV_FB_USED_BYTES{gpu=~\"$gpu\"} / 1048576",
           "legendFormat": "{{modelName}} gpu{{gpu}} used",
           "range": true,
           "refId": "A"
@@ -406,8 +397,8 @@
             "uid": "prometheus-gpu-stack"
           },
           "editorMode": "code",
-          "expr": "(DCGM_FI_DEV_FB_USED_BYTES{gpu=~\"$gpu\"}) + (DCGM_FI_DEV_FB_FREE_BYTES{gpu=~\"$gpu\"})",
-          "legendFormat": "{{modelName}} gpu{{gpu}} allocatable (capacity minus reserved)",
+          "expr": "100 * DCGM_FI_DEV_FB_USED_BYTES{gpu=~\"$gpu\"} / (DCGM_FI_DEV_FB_USED_BYTES{gpu=~\"$gpu\"} + DCGM_FI_DEV_FB_FREE_BYTES{gpu=~\"$gpu\"})",
+          "legendFormat": "{{modelName}} gpu{{gpu}} used percent",
           "range": true,
           "refId": "B"
         }

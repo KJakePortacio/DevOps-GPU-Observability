@@ -28,9 +28,10 @@ Prerequisites: NVIDIA driver, `nvidia-container-toolkit`, CDI spec generated at 
 git clone <repo>
 cd gpu-observability-stack
 cp .env.example .env        # set GRAFANA_ADMIN_PASSWORD
+# If port 3000 is already in use, set GRAFANA_PORT=3001 in .env
 podman-compose up -d
 ```
 
 - Prometheus: http://127.0.0.1:9090
-- Grafana: http://127.0.0.1:3000
+- Grafana: http://127.0.0.1:3000 by default; change `GRAFANA_PORT` in `.env` if needed
 - DCGM Exporter metrics: http://127.0.0.1:9400/metrics

@@ -7,3 +7,12 @@ Exporter collect-interval environment: DCGM_EXPORTER_COLLECT_INTERVAL=5000 (from
 Workload image: tf-after
 Workload image digest or local image ID: sha256:673e2cc9a1b575d0fd84f43d0b728f8f28f5d771af1eb0bc110b3d3e27c20d15
 GPU UUIDs: not recorded
+
+## Run recorded 2026-12-19T23:34:09+08:00
+Date: 2026-12-19T23:34:09+08:00
+Power profile: unavailable (powerprofilesctl not installed)
+AC adapter online state from /sys/class/power_supply: ADP1 type=Mains online=1; 
+Exporter collect-interval environment: DCGM_EXPORTER_COLLECT_INTERVAL=5000 (from podman inspect)
+Workload image: tf-after
+Workload image digest or local image ID: sha256:673e2cc9a1b575d0fd84f43d0b728f8f28f5d771af1eb0bc110b3d3e27c20d15
+GPU UUIDs: not recorded
