@@ -85,13 +85,13 @@ Tags and digests were recorded on 2026-12-17 in [VERSIONS.md](VERSIONS.md). The 
 
 The exporter receives the CDI device nvidia.com/gpu=all, which passes the host GPU device nodes into the container without making it privileged. The compose comment says SYS_ADMIN is needed by DCGM to open perf-event file descriptors for hardware-counter collection. The exporter uses label=disable so SELinux does not block access to NVIDIA driver device files. Removing SYS_ADMIN has not been tested [verify]. The Grafana admin password comes from ignored .env; .env.example is only a template.
 
-No scan reports exist yet, so the scan baseline is Stage 2. scripts/scan.sh reads the exact tag@digest references from compose.yaml, saves temporary archives, and writes JSON plus scans/SUMMARY.md when run on the host. Trivy 0.69.3 is the Task 1 version; availability of the matching container tag is [verify].
+Trivy 0.69.3 reports for the pinned images were collected on 2026-12-21 UTC. They contain 198 HIGH finding instances and zero CRITICAL findings; the HIGH count includes repeats across packages and bundled binaries. All HIGH finding records include a `FixedVersion`, but the scan does not identify a compatible upstream image to pin. The database version was not reported. See [scans/SUMMARY.md](scans/SUMMARY.md) and [scans/TRIAGE.md](scans/TRIAGE.md); the image pins remain unchanged.
 
 | Image | HIGH | CRITICAL | Review |
 | --- | ---: | ---: | --- |
-| DCGM Exporter | TBD (scan) | TBD (scan) | Stage 2: inspect JSON and triage upgrade options. |
-| Prometheus | TBD (scan) | TBD (scan) | Stage 2: inspect JSON and triage upgrade options. |
-| Grafana | TBD (scan) | TBD (scan) | Stage 2: inspect JSON and triage upgrade options. |
+| DCGM Exporter | 26 | 0 | 10 unique CVEs; review grouped findings in [triage](scans/TRIAGE.md). |
+| Prometheus | 22 | 0 | 9 unique CVEs; review grouped findings in [triage](scans/TRIAGE.md). |
+| Grafana | 150 | 0 | 20 unique CVEs; findings repeat across bundled binaries; review [triage](scans/TRIAGE.md). |
 
 The CI workflow uses actions/checkout@v6, matching the Task 1 workflow. Network access was unavailable to verify a full action commit SHA; replacing the major tag with a reviewed SHA is [verify].
 
@@ -122,15 +122,15 @@ The five rules are in [prometheus/rules/gpu-alerts.yml](prometheus/rules/gpu-ale
 
 | Alert | Expression | What it catches | What it misses | Example false positive | Would-have-paged scenario (test name) | Live demo evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| GPUMemoryNearFull | used / (used + free) > 0.85 for 2m | Sustained high use of allocatable VRAM. | Slow growth that remains below 85%. | A framework pre-allocates 90% of VRAM. | memory_would_have_paged | TBD (host run) |
-| GPUAllocatedButIdle | used > 184256024.3809524 bytes and avg_over_time(util[15m]) < 0.05 for 1m | Memory remains allocated while the 15-minute activity average stays low. | Idle work below the memory threshold or pauses shorter than the window. | A loaded inference server waits for traffic. | idle_would_have_paged | TBD (host run) |
+| GPUMemoryNearFull | used / (used + free) > 0.85 for 2m | Sustained high use of allocatable VRAM. | Slow growth that remains below 85%. | A framework pre-allocates 90% of VRAM. | memory_would_have_paged | [CSV](evidence/day5-alerts-memory.csv) header only; no samples or peak captured |
+| GPUAllocatedButIdle | used > 184256024.3809524 bytes and avg_over_time(util[15m]) < 0.05 for 1m | Memory remains allocated while the 15-minute activity average stays low. | Idle work below the memory threshold or pauses shorter than the window. | A loaded inference server waits for traffic. | idle_would_have_paged | [CSV](evidence/day5-alerts-idle.csv) header only; no samples captured |
 | GPUHighTemperature | GPU temperature > 85 °C for 5m | Sustained high device temperature. | Brief spikes and hotspot temperatures unavailable from this metric. | A transient spike that lasts less than 5m. | temperature_would_have_paged | Not demonstrable live on this card |
-| DCGMExporterDown | up for job dcgm-exporter is 0 or its GPU utilization metric is absent for 1m | A failed exporter scrape or missing GPU telemetry. | Incorrect samples while the exporter remains reachable. | A planned restart lasting at least 1m. | exporter_down_would_have_paged | TBD (host run) |
+| DCGMExporterDown | up for job dcgm-exporter is 0 or its GPU utilization metric is absent for 1m | A failed exporter scrape or missing GPU telemetry. | Incorrect samples while the exporter remains reachable. | A planned restart lasting at least 1m. | exporter_down_would_have_paged | [CSV](evidence/day5-alerts-exporter-down.csv) header only; no samples captured |
 | GPUXidError | DCGM_FI_DEV_XID_ERRORS != 0 | A nonzero XID field, if the exporter exposes it. | This card's capture does not expose XID; other silent faults may not create a sample. | A benign XID or a nonzero counter that persists. | xid_would_have_paged | Not demonstrable live on this card |
 
 The idle threshold T is half of Day 3 phase B's average 351.440476 MiB: 175.720238 MiB, or 184256024.38 bytes. Day 3 phase C used 412.0 MiB on average and phase D used 1734.4 MiB; the 0.85 allocatable-memory threshold leaves room for framework and CUDA context use on this 6 GB card, while the requested 0.95 level is not safely reachable for this demo. Day 3 phase C and D average GPU utilization were 0.8509 and 0.9970; the measured phase maximum temperature was 73.0 °C. The separate temperature-threshold capture records a 97 °C slowdown threshold, so the 85 °C rule remains unchanged.
 
-Live memory, idle, and exporter-down demos are documented in [docs/alert-demos.md](docs/alert-demos.md). Thermal and XID alerts are promtool-only because deliberate heating is unsafe and XID was absent from the Day 1 capture. The memory demo's peak fraction remains TBD (measured); no live alert firing is claimed.
+Live memory, idle, and exporter-down demos are documented in [docs/alert-demos.md](docs/alert-demos.md). Their watcher CSVs contain headers only, with no active-alert samples; no live firing is verified. The memory peak fraction remains unmeasured, and no alert-demo screenshots are present. Thermal and XID alerts are promtool-only because deliberate heating is unsafe and XID was absent from the Day 1 capture.
 
 ## 7. Real GPU vs mock vs datacenter hardware
 
