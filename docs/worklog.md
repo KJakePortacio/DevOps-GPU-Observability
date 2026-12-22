@@ -17,6 +17,13 @@ Record setup decisions, configuration changes, workload runs, and observations. 
 | 2026-12-21 (Asia/Manila) | Drafted Day 5 alert rules, promtool scenarios, watcher, and demo guide | Used the Day 3 phase B framebuffer average for the idle threshold, kept temperature alert at 85 °C based on the recorded slowdown temperature, and aligned the dashboard memory and temperature stat thresholds. At drafting time, host promtool and live alert runs were still pending. |
 | 2026-12-21 (Asia/Manila) | Drafted Day 6 scan/CI tooling and completed report and README sections | Added a Trivy archive scan wrapper, validation workflow, repository instructions, and Day 5/6 report entries. At drafting time, image scans and CI were still pending. |
 | 2026-12-21 (Asia/Manila) | Collected scan and alert watcher outputs | Trivy 0.69.3 JSON reports and `scans/SUMMARY.md` were generated for all three pinned images: 26 HIGH / 0 CRITICAL for DCGM Exporter, 22 / 0 for Prometheus, and 150 / 0 for Grafana. All HIGH finding records list a fixed version; triage is in `scans/TRIAGE.md`. The three Day 5 alert CSVs contain headers only, so no alert samples or memory peak were captured and no live firing is verified. No new alert screenshots are present. |
+| 2026-12-22 (Asia/Manila) | Checked the pushed GitHub Actions workflow | Run 50787675072 completed successfully for commit `cefe487`; Prometheus checks and tests, dashboard validation, and compose rendering passed. Live alert evidence and clean-clone reproduction are still pending. |
+| 2026-12-22 (Asia/Manila) | Completed the Day 3 exporter collector comparison | Compared the 27 active default collector rows from exporter tag 4.10.0 against Day 1 families using exact names and literal prefixes; saved the downloaded CSV and comparison report under `evidence/`. The report explicitly avoids inferring support from missing fields. |
+| 2026-12-22 (Asia/Manila) | Installed nvtop and attempted the Day 5 memory alert demo | Installed nvtop 3.4.0. The guarded 4.8 GiB fill ran for four minutes and returned normally; the observed framebuffer-use fraction peaked at 0.9105. No alert row was recorded because the running Prometheus had only three older rules loaded, so this is not evidence that the current memory alert fired. |
+| 2026-12-22 (Asia/Manila) | Reloaded and validated current Prometheus alert rules | Corrected the XID alert and synthetic inputs to use the configured singular field `DCGM_FI_DEV_XID_ERROR`. `scripts/promtool.sh` passed config, five-rule, and synthetic-test checks. Restarted Prometheus without removing its data volume; its API now reports all five repository rules. The 4.8 GiB demo's peak was 0.9105, but a live alert firing still needs a repeat with the current rules loaded. |
+| 2026-12-22 (Asia/Manila) | Reviewed screenshot evidence | Dashboard and Prometheus target captures are clear of GPU UUIDs. Covered the UUID visible in the Grafana Explore hover tooltip in the current screenshot file. Alert-page and nvtop screenshots remain pending. |
+| 2026-12-22 (Asia/Manila) | Captured live alert firings | The memory watcher recorded `GPUMemoryNearFull` and `GPUAllocatedButIdle` firing during the guarded allocation, with peak allocatable framebuffer use 0.9105. The exporter-down watcher recorded `DCGMExporterDown` firing. Added Prometheus Alerts screenshots for memory and exporter-down; redacted the GPU UUID in the memory screenshot. The file named `nvtop-under-load.png` is a Grafana screenshot, not nvtop, and must be replaced. |
+| 2026-12-22 (Asia/Manila) | Verified nvtop-under-load screenshot | Replaced the incorrectly named dashboard image with an nvtop terminal capture during heavy inference. It shows the GPU at 100% utilization and 78 °C, below the 85 °C safety limit. |
 
 ### 2026-12-16 (Asia/Manila)
 
@@ -34,8 +41,8 @@ Record setup decisions, configuration changes, workload runs, and observations. 
 
 - Done: Added `workload/load.py`, `workload/run-phases.sh`, `workload/analyze.py`, `scripts/compare-fields.sh`, and the report. The Task 1 repository at `/home/kjake/Documents/Code/DevOps/layer-demo/tf-demo` supplied the model ID/revision, baked cache, Python path/entrypoint, and image tag. Redacted six full GPU UUID values from existing evidence files. Completed A–E on AC power with `tf-after` (`sha256:673e2cc9a1b575d0fd84f43d0b728f8f28f5d771af1eb0bc110b3d3e27c20d15`); temperature peaked at 73 °C, below the 85 °C stop threshold. The phase summary and measured results are recorded in `evidence/day3-phase-summary.md` and `REPORT.md`.
 - Observation: The stopped phase E includes a short transition: GPU utilization remained at 1.0 through E+25 seconds and was zero by E+30 seconds. The recorded samples do not establish the cause, so phase E is described as a transition rather than steady idle.
-- Pending: Optional cachehold phase F was not included in the A–E run. The collector comparison still needs GitHub API access; dashboard validation, alert tests, nvtop comparison, and clean-clone verification also remain open.
-- Next: Complete the collector comparison where GitHub API access is available, then continue the remaining validation items.
+- Pending: Optional cachehold phase F was not included in the A–E run. The Day 3 nvtop screenshot/comparison, live alert demos, and clean-clone verification remain open.
+- Next: Capture nvtop during a safe heavy workload, then complete live alert demos with all five Prometheus rules loaded.
 
 ### 2026-12-19 (Asia/Manila) — Day 4 dashboard
 
@@ -46,8 +53,8 @@ Record setup decisions, configuration changes, workload runs, and observations. 
 ### 2026-12-21 (Asia/Manila) — Day 5 alerts
 
 - Done: Replaced the initial three rules with five documented rules; added synthetic positive, boundary, false-positive, short-spike, and restart scenarios; added the 5-second alert watcher and live-demo steps. Used the measured Day 3 phase B framebuffer average for the idle threshold. Aligned the memory and temperature stat thresholds and named those alerts in the panel descriptions.
-- Blocked: Promtool tests and live alert demos need the host Prometheus/GPU stack and were not run here. Memory peak and live evidence remain TBD (measured).
-- Next: Run scripts/promtool.sh on the host, then follow docs/alert-demos.md and record only observed outputs.
+- Blocked: Live memory and exporter-down alert firing evidence and screenshots remain pending. The 2026-12-22 memory fill reached a 0.9105 fraction before Prometheus loaded the current five rules; repeat it now that the current rules are active. The 15-minute idle demo is optional if two other live alerts fire.
+- Next: Follow `docs/alert-demos.md`, capture the firing memory and exporter-down alerts, and record only observed outputs.
 
 ### 2026-12-21 (Asia/Manila) — Day 6 scans and report
 

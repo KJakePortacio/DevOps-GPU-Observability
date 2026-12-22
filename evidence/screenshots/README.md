@@ -1,5 +1,12 @@
 # Screenshots
 
-# Screenshots
+Existing captures:
 
-Dashboard captures are available as dashboard-idle.png and dashboard-under-load.png. Both were visually reviewed and do not show a GPU UUID. Keep any future alert-page screenshot cropped so UUID labels are not visible before committing it.
+- `dashboard-idle.png` and `dashboard-under-load.png` show the GPU Overview without a GPU UUID.
+- `grafana-explore.png` shows a Prometheus query in Grafana Explore. The GPU UUID in its hover tooltip has been covered with a redaction label.
+- `prometheus-targets.png` shows the DCGM Exporter target as UP.
+- `alert-memory-near-full.png` shows `GPUMemoryNearFull` firing at 0.9105; the GPU UUID label is redacted. `GPUAllocatedButIdle` is also firing in the same capture.
+- `alert-exporter-down.png` shows `DCGMExporterDown` firing; no GPU UUID is present.
+- `nvtop-under-load.png` shows nvtop during the heavy PyTorch workload.
+
+No live screenshot is required for temperature or XID; those cases use synthetic promtool tests. Watcher output is recorded in `evidence/day5-alerts-memory.csv` and `evidence/day5-alerts-exporter-down.csv`.
