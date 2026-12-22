@@ -1,6 +1,6 @@
 # GPU Observability Report
 
-**Status:** Progress report as of 2026-12-22 (Asia/Manila). Day 3 workload phases A–E were completed and measured, and Day 4 dashboard screenshots are present. Day 6 image scans are recorded, and GitHub Actions validation passed for commit `cefe487`. Live alert demos and clean-clone checks remain unverified.
+**Status:** Day 7 clean-clone validation completed on 2026-12-22 (Asia/Manila) from commit `3471881`. Day 3 phases A–E, live memory/idle/exporter-down alert evidence, image scans, and clean-clone runtime evidence are recorded. GitHub Actions passed for commit `cefe487`; the workflow result for the final report/evidence commit must be checked after it is pushed.
 
 ## 1. Environment
 
@@ -114,13 +114,13 @@ The provisioned [GPU Overview dashboard](grafana/dashboards/gpu-overview.json) i
 | GPU clocks | DCGM_FI_DEV_SM_CLOCK_HERTZ and DCGM_FI_DEV_MEMORY_CLOCK_HERTZ | Provides clock context for activity and power changes. | Clock rates alone do not prove a throttle condition. |
 | Memory utilization | DCGM_FI_DEV_MEMORY_UTIL_RATIO | Adds a memory-activity ratio beside allocated framebuffer bytes. | It is not a capacity or allocated-byte measurement. |
 
-The memory stat thresholds now turn yellow at 0.70 and red at 0.85, matching GPUMemoryNearFull. The temperature stat red threshold is 85 °C, matching GPUHighTemperature. The panel descriptions name their corresponding alerts. The dashboard JSON and static validator can be checked without a GPU; live rule execution remains unverified.
+The memory stat thresholds now turn yellow at 0.70 and red at 0.85, matching GPUMemoryNearFull. The temperature stat red threshold is 85 °C, matching GPUHighTemperature. The panel descriptions name their corresponding alerts. Dashboard JSON and static validation passed in the clean clone. Live memory, allocated-but-idle, and exporter-down firing evidence is recorded in Section 6; temperature and XID remain synthetic-only.
 
 Dashboard provisioning is documented in [grafana/provisioning/dashboards/dashboards.yml](grafana/provisioning/dashboards/dashboards.yml); the datasource UID is prometheus-gpu-stack. The dashboard JSON uses schemaVersion 38. The idle and under-load captures are available at [evidence/screenshots/dashboard-idle.png](evidence/screenshots/dashboard-idle.png) and [evidence/screenshots/dashboard-under-load.png](evidence/screenshots/dashboard-under-load.png); both were visually reviewed and show no GPU UUID.
 
 ## 6. Alert rules
 
-The five rules are in [prometheus/rules/gpu-alerts.yml](prometheus/rules/gpu-alerts.yml). [prometheus/tests/gpu-alerts.test.yml](prometheus/tests/gpu-alerts.test.yml) contains named scenarios in comments, one would-have-paged case for each rule, strict-threshold boundaries, and the requested false-positive and restart cases. Prometheus config, rule checks, and synthetic rule tests passed in [GitHub Actions](https://github.com/KJakePortacio/DevOps-GPU-Observability/actions/runs/50787675072) and again locally with `scripts/promtool.sh` on 2026-12-22. The live alert demos remain unverified.
+The five rules are in [prometheus/rules/gpu-alerts.yml](prometheus/rules/gpu-alerts.yml). [prometheus/tests/gpu-alerts.test.yml](prometheus/tests/gpu-alerts.test.yml) contains named scenarios in comments, one would-have-paged case for each rule, strict-threshold boundaries, and the requested false-positive and restart cases. Prometheus config, rule checks, and synthetic rule tests passed in [GitHub Actions](https://github.com/KJakePortacio/DevOps-GPU-Observability/actions/runs/50787675072), locally on 2026-12-22, and in the Day 7 clean clone. Live memory and allocated-but-idle alerts fired during the guarded memory fill; DCGMExporterDown fired during its planned stop. Temperature and XID were not forced live.
 
 | Alert | Expression | What it catches | What it misses | Example false positive | Would-have-paged scenario (test name) | Live demo evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -156,19 +156,20 @@ The [Day 3 collector comparison](evidence/day3-collectors-vs-exposed.md) compare
 | 2026-12-17 | Port 3000 was already in use on stack restart. | A stale `rootlessport` process remained after Grafana stopped. | Stopped the identified process and restarted Grafana. |
 | 2026-12-17 | Grafana crashed during provisioning. | Grafana 13 rejected the dashboard's previous string datasource references. | Updated dashboard references to the datasource UID format and added datasource provisioning fields; the worklog records successful Explore queries afterward. |
 | 2026-12-22 | Live memory demo did not report `GPUMemoryNearFull`. | The running Prometheus, started on 2026-12-19, still had three older alert rules loaded although the repository contained five. The framebuffer fraction reached 0.9105, but the current rule was not loaded. | Restarted Prometheus without removing its data volume; its API now reports all five current rules. Repeat the live demo to verify firing. |
+| 2026-12-22 | Fresh-clone `podman compose up -d` could not connect to `/run/user/1000/podman/podman.sock`. | `podman compose` selected Docker Compose as its external provider, but the rootless Podman API socket was not active. | Made a Podman-compatible compose path available; all three services then started. The README documents rootless socket activation for Docker Compose and the direct `podman-compose` option. |
 
 Detailed dated notes are in [docs/worklog.md](docs/worklog.md). Time lost was not recorded for these obstacles.
 
 ## 9. Reproduce from scratch
 
-Clean-clone reproduction has not been run [verify]. The commands below describe the intended host procedure based on the repository configuration.
+Clean-clone reproduction completed on 2026-12-22 from commit `3471881` in `/tmp/gpu-observability-day7.sRDCyk`. The commands and results below record that run.
 
 Prerequisites: a supported NVIDIA driver; NVIDIA Container Toolkit installed; the NVIDIA CDI spec generated at /etc/cdi/nvidia.yaml and refreshed after driver changes; Podman with a working compose provider; and Python 3 for the local validation scripts. The host must have the NVIDIA GPU accessible through CDI. This repo's exporter service uses label=disable because the NVIDIA device files otherwise conflict with SELinux confinement; bind-mounted Prometheus and Grafana configuration uses :Z.
 
-1. Clone this repository and enter the gpu-observability-stack directory.
+1. Clone this repository and enter the gpu-observability-stack directory. The Day 7 clone was at commit `3471881`.
 2. Copy .env.example to .env and replace GRAFANA_ADMIN_PASSWORD with a private, non-placeholder password. Keep .env out of Git.
-3. Start the stack with podman compose up -d.
+3. Ensure a working compose provider is available. On the tested Fedora host, `podman compose` selected Docker Compose and initially failed because the rootless Podman socket was absent. To keep using that provider, start the socket with `systemctl --user enable --now podman.socket`, then run `podman compose up -d`. The installed direct provider can also be run with `podman-compose up -d`.
 4. Open Prometheus at http://127.0.0.1:9090, Grafana at the port selected by GRAFANA_PORT (3001 in the checked-in example), and exporter metrics at http://127.0.0.1:9400/metrics.
 5. Run scripts/promtool.sh on the host to check config, rules, and rule tests. Run python3 scripts/validate-dashboard.py and python3 -m json.tool grafana/dashboards/gpu-overview.json for static dashboard checks.
 
-The current host has previously run the stack and the dashboard screenshots are present. GitHub Actions passed Prometheus config, rule, and synthetic test checks plus dashboard and compose validation; pinned-image scan results are recorded in Section 4. This exact clean-clone procedure, current image pulls, live alert demos, and the Day 3 nvtop comparison remain unverified. Do not treat these instructions as a clean-clone result.
+In the clean clone, all three containers were running, Prometheus showed the DCGM Exporter target at 1/1 UP, and Grafana loaded the provisioned GPU Overview dashboard with current samples. `scripts/promtool.sh` passed config validation, found all five rules, and passed the synthetic rule tests. The dashboard validator, JSON parse, and `podman compose config` also exited successfully. The running service references and resolved image digests matched [VERSIONS.md](VERSIONS.md). Screenshots are [day7-clean-clone-targets.png](evidence/screenshots/day7-clean-clone-targets.png) and [day7-clean-clone-gpu-overview.png](evidence/screenshots/day7-clean-clone-gpu-overview.png). Image scan results are recorded in Section 4. The final documentation/evidence commit still needs its GitHub Actions result checked after push.

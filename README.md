@@ -15,6 +15,13 @@ Prerequisites: a working NVIDIA driver, NVIDIA Container Toolkit with the CDI sp
 
         podman compose up -d
 
+On Fedora, `podman compose` may select Docker Compose as its external provider. If it reports that `/run/user/<uid>/podman/podman.sock` is missing, start the rootless Podman socket and retry:
+
+        systemctl --user enable --now podman.socket
+        podman compose up -d
+
+If `podman-compose` is installed, `podman-compose up -d` is also available as a direct provider.
+
 The checked-in example uses Grafana port 3001. If GRAFANA_PORT is unset, compose uses port 3000.
 
 | Service | Local URL |
@@ -56,4 +63,4 @@ For live alert demonstrations, follow [docs/alert-demos.md](docs/alert-demos.md)
 
 The Day 1 metric inventory and raw scrape are under evidence/. Day 3 phase boundaries and the measured summary are in evidence/day3-phases.csv and evidence/day3-phase-summary.md. Dashboard screenshots are in evidence/screenshots/.
 
-This card exposed device utilization, framebuffer bytes, temperature, board power, energy, clocks, encode/decode utilization, PCIe replay count, and vGPU license status. The Day 1 capture did not expose DCGM profiling, XID, throttle-reason, or ECC fields. The dashboard uses DCGM_FI_DEV_GPU_UTIL_RATIO as an activity proxy; it is not direct SM-active telemetry. Do not use this laptop to demonstrate a forced thermal alert. The XID and temperature alert scenarios are covered by synthetic promtool inputs only. The current live memory and exporter-down alert runs are documented in the report; clean-clone reproduction remains pending.
+This card exposed device utilization, framebuffer bytes, temperature, board power, energy, clocks, encode/decode utilization, PCIe replay count, and vGPU license status. The Day 1 capture did not expose DCGM profiling, XID, throttle-reason, or ECC fields. The dashboard uses DCGM_FI_DEV_GPU_UTIL_RATIO as an activity proxy; it is not direct SM-active telemetry. Do not use this laptop to demonstrate a forced thermal alert. The XID and temperature alert scenarios are covered by synthetic promtool inputs only. Live memory, allocated-but-idle, and exporter-down alerts are documented in the report. A fresh-clone reproduction was completed on 2026-12-22; results and screenshots are recorded in REPORT.md and evidence/screenshots/.
