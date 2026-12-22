@@ -61,4 +61,5 @@ Record setup decisions, configuration changes, workload runs, and observations. 
 
 - Done: Read the Task 1 scan script and workflow in /home/kjake/Documents/Code/DevOps/layer-demo/tf-demo; added this repo's pinned-image Trivy wrapper and GitHub validation workflow; updated README, report sections 4–7 and 9, and the screenshot/scan notes. Dashboard JSON/validator, Bash syntax/ShellCheck, YAML parsing, and Python source checks passed; yamllint is not installed.
 - Done: Trivy scan results and triage are recorded. GitHub Actions run 50787675072 passed for commit `cefe487`. Day 7 clean-clone validation passed from commit `3471881`; the report, screenshot index, README, worklog, and clean-clone screenshots now record the result.
-- Pending: Check GitHub Actions for the final report/evidence commit after it is pushed, then create and push the `v1.0` tag.
+- Done: GitHub Actions run 51066896830 passed for the pushed report/evidence commit `4bbf6ad`.
+- Pending: Create and push the `v1.0` tag after the final report update passes CI.
