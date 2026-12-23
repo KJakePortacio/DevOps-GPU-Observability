@@ -57,16 +57,16 @@ tests:
               summary: 'GPU 0 allocatable framebuffer use is high'
               description: 'GPU 0 is using 0.90 of allocatable framebuffer memory (threshold 0.85).'
 
-  # would-have-paged: memory remains allocated while the full 15m utilization window is idle.
-  # Scenario name: idle_would_have_paged
-  - interval: 15s
+  # Would-have-paged: memory stays high and the simulated copy-bound job has almost no GPU activity.
+  # Scenario name: stalled_copy_bound_job
+  - interval: 5s
     input_series:
       - series: 'DCGM_FI_DEV_FB_USED_BYTES{gpu="0",job="dcgm-exporter"}'
-        values: '200000000+0x80'
+        values: '1610612736+0x180'
       - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{gpu="0",job="dcgm-exporter"}'
-        values: '0+0x80'
+        values: '0.01+0x180'
     alert_rule_test:
-      - eval_time: 16m
+      - eval_time: 12m
         alertname: GPUAllocatedButIdle
         exp_alerts:
           - exp_labels:
@@ -75,31 +75,61 @@ tests:
               severity: warning
             exp_annotations:
               summary: 'GPU 0 holds framebuffer memory while idle'
-              description: 'GPU 0 retains 200000000 framebuffer bytes while 15m average utilization is below 0.05.'
+              description: 'GPU 0 retains 1610612736 framebuffer bytes while 10m average utilization is below 0.05.'
 
-  # Boundary: the memory comparison is strict, so T itself does not alert.
-  # Scenario name: idle_memory_threshold_boundary
-  - interval: 15s
+  # Memory rises at job start, then utilization becomes active after the model-load pause.
+  # The early check is blocked by low memory in the window; the later check sees active utilization.
+  # Scenario name: healthy_job_start
+  - interval: 5s
     input_series:
       - series: 'DCGM_FI_DEV_FB_USED_BYTES{gpu="0",job="dcgm-exporter"}'
-        values: '184256024.3809524+0x80'
+        values: '104857600+0x119 1610612736+0x264'
       - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{gpu="0",job="dcgm-exporter"}'
-        values: '0+0x80'
+        values: '0.001+0x119 0+0x11 0.5+0x264'
     alert_rule_test:
-      - eval_time: 16m
+      - eval_time: 12m
+        alertname: GPUAllocatedButIdle
+        exp_alerts: []
+      - eval_time: 22m
         alertname: GPUAllocatedButIdle
         exp_alerts: []
 
-  # Documented false positive: a loaded inference server waiting for traffic appears idle.
-  # Scenario name: idle_loaded_inference_waiting_false_positive
-  - interval: 15s
+  # Memory is held for only 5 minutes, then released before the 10m minimum window can pass.
+  # Scenario name: memory_held_5m_then_released
+  - interval: 5s
     input_series:
       - series: 'DCGM_FI_DEV_FB_USED_BYTES{gpu="0",job="dcgm-exporter"}'
-        values: '200000000+0x80'
+        values: '1610612736+0x59 104857600+0x180'
       - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{gpu="0",job="dcgm-exporter"}'
-        values: '0+0x80'
+        values: '0+0x180'
     alert_rule_test:
-      - eval_time: 16m
+      - eval_time: 12m
+        alertname: GPUAllocatedButIdle
+        exp_alerts: []
+
+  # Boundary: the memory comparison is strict, so T itself does not alert.
+  # Scenario name: idle_memory_threshold_boundary
+  - interval: 5s
+    input_series:
+      - series: 'DCGM_FI_DEV_FB_USED_BYTES{gpu="0",job="dcgm-exporter"}'
+        values: '184256024.3809524+0x180'
+      - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{gpu="0",job="dcgm-exporter"}'
+        values: '0+0x180'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: GPUAllocatedButIdle
+        exp_alerts: []
+
+  # Limitation: a loaded inference server waiting for traffic is indistinguishable from a stall here.
+  # Scenario name: idle_loaded_inference_waiting_false_positive
+  - interval: 5s
+    input_series:
+      - series: 'DCGM_FI_DEV_FB_USED_BYTES{gpu="0",job="dcgm-exporter"}'
+        values: '200000000+0x180'
+      - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{gpu="0",job="dcgm-exporter"}'
+        values: '0+0x180'
+    alert_rule_test:
+      - eval_time: 12m
         alertname: GPUAllocatedButIdle
         exp_alerts:
           - exp_labels:
@@ -108,7 +138,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: 'GPU 0 holds framebuffer memory while idle'
-              description: 'GPU 0 retains 200000000 framebuffer bytes while 15m average utilization is below 0.05.'
+              description: 'GPU 0 retains 200000000 framebuffer bytes while 10m average utilization is below 0.05.'
 
   # would-have-paged: sustained temperature above the alert threshold.
   # Scenario name: temperature_would_have_paged

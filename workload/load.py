@@ -52,8 +52,8 @@ def build_parser():
     parser.add_argument(
         "--mode",
         required=True,
-        choices=("hold", "steady", "heavy", "fill", "cachehold"),
-        help="hold the model, run inference, fill VRAM, or retain cached VRAM",
+        choices=("hold", "steady", "heavy", "fill", "cachehold", "stall"),
+        help="hold the model, run inference, fill VRAM, retain cached VRAM, or copy while stalled",
     )
     parser.add_argument("--duration", type=positive_int, default=120, help="run time in seconds")
     parser.add_argument(
@@ -69,7 +69,7 @@ def build_parser():
         "--gib",
         type=positive_finite_float,
         default=None,
-        help="GPU allocation size in GiB (fill default: 4.5; cachehold default: 3)",
+        help="GPU allocation size in GiB (fill default: 4.5; cachehold: 3; stall: 1.5)",
     )
     return parser
 
@@ -199,6 +199,44 @@ def wait_with_status(reporter, duration):
         sleep_until(min(deadline, reporter.next_report), reporter, 0)
 
 
+def run_stall(torch, gib, duration):
+    """Hold GPU memory and exercise the copy engine without compute kernels."""
+    device = torch.device("cuda")
+    requested_bytes = int(gib * GIB)
+    if not allocation_fits(torch, device, requested_bytes):
+        return 2
+
+    held = torch.empty(requested_bytes, dtype=torch.uint8, device=device)
+    host = torch.empty(64 * MIB, dtype=torch.uint8).pin_memory()
+    gpu = torch.empty(host.shape, dtype=torch.uint8, device=device)
+    torch.cuda.synchronize(device)
+
+    started = time.monotonic()
+    last_report = started
+    copies = 0
+    print(f"mode=stall held_gib={gib:.2f} status=started", flush=True)
+    while not STOP_REQUESTED and time.monotonic() - started < duration:
+        gpu.copy_(host, non_blocking=True)
+        torch.cuda.synchronize(device)
+        copies += 1
+        now = time.monotonic()
+        if now - last_report >= STATUS_INTERVAL:
+            rate = copies / (now - last_report)
+            elapsed = now - started
+            print(
+                f"mode=stall elapsed={elapsed:.1f}s copies_per_sec={rate:.1f} "
+                f"held_gib={gib:.2f} status=running",
+                flush=True,
+            )
+            last_report = now
+            copies = 0
+
+    torch.cuda.synchronize(device)
+    print("mode=stall status=stopped" if STOP_REQUESTED else "mode=stall status=complete", flush=True)
+    del gpu, host, held
+    return 0
+
+
 def run_inference(torch, model, inputs, device, args, reporter):
     end_time = reporter.started + args.duration
     iterations = 0
@@ -244,10 +282,10 @@ def main():
     parser = build_parser()
     args = parser.parse_args()
     if args.gib is None:
-        args.gib = 3.0 if args.mode == "cachehold" else 4.5
+        args.gib = 1.5 if args.mode == "stall" else (3.0 if args.mode == "cachehold" else 4.5)
     if not 0.0 <= args.duty <= 100.0:
         parser.error("--duty must be between 0 and 100")
-    if args.mode in ("fill", "cachehold") and args.gib <= 0:
+    if args.mode in ("fill", "cachehold", "stall") and args.gib <= 0:
         parser.error("--gib must be greater than zero")
 
     signal.signal(signal.SIGTERM, request_stop)
@@ -257,9 +295,24 @@ def main():
     os.environ["HF_HUB_OFFLINE"] = "1"
     try:
         import torch
+    except ImportError as exc:
+        print(f"PyTorch import failed: {exc}", file=sys.stderr, flush=True)
+        return 2
+
+    if args.mode == "stall":
+        if not torch.cuda.is_available():
+            print("No CUDA-visible GPU found; workload stopped.", file=sys.stderr, flush=True)
+            return 2
+        try:
+            return run_stall(torch, args.gib, args.duration)
+        except torch.cuda.OutOfMemoryError as exc:
+            print(f"CUDA allocation ran out of memory: {exc}", file=sys.stderr, flush=True)
+            return 2
+
+    try:
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
     except ImportError as exc:
-        print(f"PyTorch or Transformers import failed: {exc}", file=sys.stderr, flush=True)
+        print(f"Transformers import failed: {exc}", file=sys.stderr, flush=True)
         return 2
 
     try:

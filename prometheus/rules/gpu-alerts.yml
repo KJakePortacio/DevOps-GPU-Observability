@@ -16,17 +16,21 @@ groups:
 
       # Day 3 phase B averaged 351.440476 MiB with the model loaded and no inference.
       # T is half that value: 175.720238 MiB * 1048576 = 184256024.3809524 bytes.
+      # Require at least 120 samples in the 10m memory window; at the configured
+      # 5s scrape interval this avoids firing before the window has nearly filled.
       - alert: GPUAllocatedButIdle
         expr: >-
-          (DCGM_FI_DEV_FB_USED_BYTES > 184256024.3809524)
+          (min_over_time(DCGM_FI_DEV_FB_USED_BYTES[10m]) > 184256024.3809524)
           and
-          (avg_over_time(DCGM_FI_DEV_GPU_UTIL_RATIO[15m]) < 0.05)
+          (count_over_time(DCGM_FI_DEV_FB_USED_BYTES[10m]) >= 120)
+          and
+          (avg_over_time(DCGM_FI_DEV_GPU_UTIL_RATIO[10m]) < 0.05)
         for: 1m
         labels:
           severity: warning
         annotations:
           summary: 'GPU {{ $labels.gpu }} holds framebuffer memory while idle'
-          description: 'GPU {{ $labels.gpu }} retains {{ printf "%.0f" $value }} framebuffer bytes while 15m average utilization is below 0.05.'
+          description: 'GPU {{ $labels.gpu }} retains {{ printf "%.0f" $value }} framebuffer bytes while 10m average utilization is below 0.05.'
 
       - alert: GPUHighTemperature
         expr: DCGM_FI_DEV_GPU_TEMP_CELSIUS > 85

@@ -25,7 +25,7 @@ services:
       - label=disable
 
   prometheus:
-    image: docker.io/prom/prometheus:v3.13.5@sha256:aafa9d694e6a883c02db516d9f6e5b84e14195f49a2a6456a4cca815edda72b9
+    image: docker.io/prom/prometheus:v3.13.6-distroless@sha256:87693aa00ec4c4460b9ee0d24ae687a456c6c05a3969a6ef094e5252789fd1e7
     container_name: prometheus
     restart: unless-stopped
     hostname: prometheus
@@ -44,7 +44,7 @@ services:
       - --storage.tsdb.retention.time=15d
 
   grafana:
-    image: docker.io/grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+    image: docker.io/grafana/grafana:13.3.3@sha256:0446304a3080a17bd1a795e37471547791d04ca3a72f40279013202e04a61e64
     container_name: grafana
     restart: unless-stopped
     hostname: grafana

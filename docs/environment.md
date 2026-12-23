@@ -34,6 +34,23 @@ nvidia.com/gpu=all
 SecureBoot enabled
 ~~~
 
+## NVIDIA module Secure Boot checks (2026-12-23)
+
+Commands run on the Fedora host:
+
+~~~
+modinfo -F signer nvidia
+fedora_1796056145_61a02713
+
+rpm -q akmod-nvidia
+akmod-nvidia-620.85.02-1.fc44.x86_64
+
+mokutil --test-key /etc/pki/akmods/certs/public_key.der
+Failed to open /etc/pki/akmods/certs/public_key.der
+~~~
+
+The subsequent check of `/etc/pki/akmods/certs/*.der` printed no results. The module reports a signer and `akmod-nvidia` is installed, but no certificate was found at the checked path and enrollment was not confirmed. The exact signing and enrollment steps are not known.
+
 ## hostnamectl | grep -i chassis
 ~~~
     Chassis: laptop 💻
